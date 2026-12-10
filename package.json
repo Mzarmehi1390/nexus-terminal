@@ -24,12 +24,22 @@
     "directories": {
       "output": "dist"
     },
+    "asarUnpack": [
+      "**/node_modules/node-pty/**/*"
+    ],
     "win": {
-      "target": "nsis"
+      "target": [
+        "nsis",
+        "portable",
+        "dir"
+      ]
     },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true
+    },
+    "portable": {
+      "artifactName": "NexusTerminal.exe"
     }
   }
 }

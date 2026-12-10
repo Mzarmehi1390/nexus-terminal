@@ -439,3 +439,76 @@ button.icon:hover { color: var(--text); }
   min-height: 0;
   width: 100%;
 }
+
+
+/* User-added CLIs */
+
+.cli-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.cli-name {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Text in Persian or English follows its own direction, in the prompt and in names */
+#prompt,
+.card-name,
+.cli-name {
+  unicode-bidi: plaintext;
+}
+
+/* Dialogs */
+
+dialog {
+  width: min(400px, calc(100% - 32px));
+  padding: 18px 20px;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
+
+dialog h2 {
+  margin: 0 0 12px;
+  font-size: 15px;
+}
+
+dialog label {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 12px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+dialog input {
+  padding: 8px 10px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: inherit;
+}
+
+dialog input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+dialog menu {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 0;
+}

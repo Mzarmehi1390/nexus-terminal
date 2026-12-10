@@ -6,13 +6,33 @@ with an Agent Room, a built-in browser and system status in one window.
 
 ## Layout
 
-- `src/main/main.js`: window, terminal processes (node-pty), system status, clipboard
-- `src/main/preload.js`: the only bridge between the interface and the system
-- `src/renderer/`: interface (`index.html`, `app.js`, `styles.css`)
+Main process (`src/main/`):
+
+- `main.js`: app start, single instance, lifecycle
+- `window.js`: the window and its security settings
+- `ipc.js`: the only channels the interface can use
+- `sessions.js`: terminal processes (node-pty)
+- `profiles.js`: the program each session starts
+- `system.js`: CPU, memory and uptime
+- `preload.js`: the only bridge between the interface and the system
+
+Interface (`src/renderer/`): `index.html` and `styles.css`, plus `js/`:
+
+- `core.js`: shared namespace, settings and helpers (every other file adds to `window.Nexus`)
+- `sessions.js`: start, fit and close terminals
+- `keys.js`: keyboard shortcuts
+- `view.js`: tabs and the switch between terminal and room
+- `agents.js`: working, needs input, idle and exited states
+- `room.js`: Agent Room cards and broadcast
+- `browser.js`: built-in browser
+- `status.js`: system status
+- `app.js`: wiring and start
 
 ## Features
 
-- Sessions: Claude Code, PowerShell and Command Prompt, as tabs
+- Sessions: Claude Code, PowerShell, Command Prompt and WSL, as tabs
+- Your CLIs: add any command from the sidebar's "+ Add CLI" (for example `codex`, `gemini`
+  or `aider`). It runs in a Windows console with UTF-8 on, so it must be on your PATH.
 - Agent Room: every session as a card with its live terminal, a status and a footer
   (prompts sent, time of last output):
   - Working: output in the last few seconds
@@ -41,9 +61,15 @@ with an Agent Room, a built-in browser and system status in one window.
 
 ## Build the Windows installer
 
-- Locally: `npm run build` writes an installer to `dist/`.
-- In GitHub: the workflow `Build Windows` builds on every push to `main` and
-  uploads the installer as an artifact of the run.
+Running `npm run build` writes three outputs to `dist/`:
+
+- `NexusTerminal.exe`: a portable single file. Put it anywhere and run it, no install.
+- `Nexus Terminal Setup 0.1.0.exe`: an installer with a Start menu entry and an uninstaller.
+- `win-unpacked/`: the app as a folder with `Nexus Terminal.exe` inside. Add this folder to the Windows PATH if you want to start it from any terminal.
+
+In GitHub, the workflow `Build Windows` runs on every push to `main` and uploads the
+portable exe, the installer and the `win-unpacked` folder as one artifact of the run.
+
 
 ## Shortcuts
 

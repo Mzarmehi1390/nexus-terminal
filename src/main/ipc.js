@@ -1,0 +1,33 @@
+'use strict';
+
+const { ipcMain, clipboard } = require('electron');
+const sessions = require('./sessions');
+const system = require('./system');
+
+// The only channels the interface can use. Anything malformed is ignored, never passed on.
+function register() {
+  const isText = (v) => typeof v === 'string';
+
+  ipcMain.handle('pty:create', (event, id, spec, cols, rows) => {
+    if (!isText(id)) throw new Error('Invalid session request');
+    sessions.create(event.sender, id, spec, cols, rows);
+  });
+
+  ipcMain.on('pty:write', (_e, id, data) => {
+    if (isText(id) && isText(data)) sessions.write(id, data);
+  });
+
+  ipcMain.on('pty:resize', (_e, id, cols, rows) => {
+    if (isText(id)) sessions.resize(id, cols, rows);
+  });
+
+  ipcMain.on('pty:kill', (_e, id) => {
+    if (isText(id)) sessions.kill(id);
+  });
+
+  ipcMain.handle('sys:status', () => system.snapshot(sessions.count()));
+  ipcMain.handle('clip:read', () => clipboard.readText());
+  ipcMain.handle('clip:write', (_e, text) => clipboard.writeText(String(text)));
+}
+
+module.exports = { register };
