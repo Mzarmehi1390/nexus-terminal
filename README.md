@@ -50,7 +50,8 @@ Interface (`src/renderer/`): `index.html` and `styles.css`, plus `js/`:
 
 ## Run it from source
 
-1. Install Node.js 20 or newer, and Visual Studio Build Tools with the "Desktop development with C++" workload (node-pty compiles against Electron).
+1. Install Node.js 20 or newer. Visual Studio Build Tools are not needed: node-pty 1.1
+   ships ready-built Windows binaries (Node-API), so nothing is compiled on install.
 2. Install the Claude Code CLI (`claude`) so the Claude Code session can start it.
 3. In this folder:
 

@@ -6,13 +6,12 @@
   "main": "src/main/main.js",
   "scripts": {
     "start": "electron .",
-    "postinstall": "electron-builder install-app-deps",
     "build": "electron-builder --win --publish never"
   },
   "dependencies": {
     "@xterm/addon-fit": "^0.10.0",
     "@xterm/xterm": "^5.5.0",
-    "node-pty": "^1.0.0"
+    "node-pty": "^1.1.0"
   },
   "devDependencies": {
     "electron": "^36.0.0",
@@ -24,6 +23,7 @@
     "directories": {
       "output": "dist"
     },
+    "npmRebuild": false,
     "asarUnpack": [
       "**/node_modules/node-pty/**/*"
     ],

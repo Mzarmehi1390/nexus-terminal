@@ -8,9 +8,6 @@ on:
 jobs:
   build:
     runs-on: windows-latest
-    env:
-      # node-pty is compiled for Electron; tell node-gyp which Visual Studio the runner has.
-      GYP_MSVS_VERSION: 2022
     steps:
       - uses: actions/checkout@v4
 
@@ -20,6 +17,14 @@ jobs:
 
       - name: Install dependencies
         run: npm install
+
+      # node-pty 1.1 ships prebuilt binaries built with Node-API, so nothing compiles here.
+      # Fail early and clearly when the Windows x64 prebuild is missing from the package.
+      - name: Check the prebuilt terminal module
+        shell: pwsh
+        run: |
+          $prebuild = 'node_modules/node-pty/prebuilds/win32-x64/pty.node'
+          if (-not (Test-Path $prebuild)) { throw "Missing $prebuild" }
 
       - name: Build installer
         run: npm run build
