@@ -8,6 +8,9 @@ on:
 jobs:
   build:
     runs-on: windows-latest
+    env:
+      # node-pty is compiled for Electron; tell node-gyp which Visual Studio the runner has.
+      GYP_MSVS_VERSION: 2022
     steps:
       - uses: actions/checkout@v4
 
