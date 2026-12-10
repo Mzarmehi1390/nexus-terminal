@@ -1,45 +1,61 @@
 # Nexus Terminal
 
-A minimal terminal for working with AI coding agents such as the Claude Code CLI.
-Sessions, a built-in browser and system status live in one window.
+A Windows terminal for AI coding agents such as Claude Code. It is an Electron
+app: PowerShell, Command Prompt and Claude Code run in real terminals (node-pty),
+with an Agent Room, a built-in browser and system status in one window.
 
-The web app (`index.html`, `app.js`, `styles.css`) is the interface. The small
-companion server in `server/` runs on your computer and starts the shells and the
-`claude` command for it.
+## Layout
 
-## Run it
+- `src/main/main.js`: window, terminal processes (node-pty), system status, clipboard
+- `src/main/preload.js`: the only bridge between the interface and the system
+- `src/renderer/`: interface (`index.html`, `app.js`, `styles.css`)
 
-1. Install Node.js 18 or newer, and the Claude Code CLI (`claude`) if you want Claude tabs.
-2. Start the server:
+## Features
+
+- Sessions: Claude Code, PowerShell and Command Prompt, as tabs
+- Agent Room: every session as a card with its live terminal, a status and a footer
+  (prompts sent, time of last output):
+  - Working: output in the last few seconds
+  - Needs input: a permission or yes/no prompt is waiting for an answer (highlighted in amber)
+  - Idle, Exited
+- Room header: counts per status, Select all, Stop selected (sends Ctrl+C to checked agents)
+- Broadcast bar: one prompt to every checked agent. Enter sends, Shift+Enter adds a line,
+  Up recalls earlier prompts. Multi-line prompts are sent as a paste.
+- Expand any card to see it full size; "All agents" returns to the grid.
+- Desktop notifications when an agent needs input or ends while the window is in the background.
+- Persian and other right-to-left text: prompt fields follow the direction of the text,
+  the console runs in UTF-8 (code page 65001), and the Persian keyboard works in the prompt field.
+- Built-in browser: side panel with its own persistent session
+- System status: host, CPU, memory and uptime
+
+## Run it from source
+
+1. Install Node.js 20 or newer, and Visual Studio Build Tools with the "Desktop development with C++" workload (node-pty compiles against Electron).
+2. Install the Claude Code CLI (`claude`) so the Claude Code session can start it.
+3. In this folder:
 
    ```sh
-   cd server
    npm install
    npm start
    ```
 
-   It prints a token. The server listens on `127.0.0.1` only.
-3. Open the web app (the project's preview link, or `index.html` through any static server).
-4. Open Settings, keep the server address `http://localhost:7681`, paste the token, and save.
-5. Click Claude or Shell in the sidebar, or press Ctrl+Shift+T for a new shell.
+## Build the Windows installer
 
-## Options (environment variables)
-
-| Variable | Default | Purpose |
-| --- | --- | --- |
-| `PORT` | `7681` | Port the server listens on |
-| `HOST` | `127.0.0.1` | Address to listen on |
-| `NEXUS_TOKEN` | random per start | Fixed token, so you do not paste a new one each time |
-| `CLAUDE_BIN` | `claude` | Path to the Claude Code CLI |
-| `SHELL` | `/bin/bash` | Shell used by Shell tabs on macOS and Linux |
+- Locally: `npm run build` writes an installer to `dist/`.
+- In GitHub: the workflow `Build Windows` builds on every push to `main` and
+  uploads the installer as an artifact of the run.
 
 ## Shortcuts
 
-- Ctrl+Shift+T: new shell
-- Ctrl+Shift+W: close tab
+- Ctrl+Shift+T: new PowerShell
+- Ctrl+Shift+W: close the current session
+- Ctrl+Tab / Ctrl+Shift+Tab: next / previous session
+- Ctrl+Shift+A: show or hide the Agent Room
 - Ctrl+Shift+B: show or hide the browser
+- Ctrl+Shift+C or Ctrl+C with a selection: copy
+- Ctrl+V: paste
 
 ## Notes
 
-- The server gives full shell access to your computer. Keep the token private, and keep `HOST` on localhost.
-- Some sites refuse to load inside the built-in browser. Use the arrow button to open them in a new tab.
+- Sessions run as your Windows user with full access to your files, the same as a terminal you open yourself.
+- Some sites refuse to load in the built-in browser; use a normal browser for those.

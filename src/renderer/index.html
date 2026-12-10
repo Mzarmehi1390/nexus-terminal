@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <title>Nexus Terminal</title>
+  <link rel="stylesheet" href="../../node_modules/@xterm/xterm/css/xterm.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app">
+    <aside id="sidebar">
+      <div class="brand">Nexus</div>
+      <div class="group-label">Start</div>
+      <button class="side-btn" data-new="claude">Claude Code</button>
+      <button class="side-btn" data-new="powershell">PowerShell</button>
+      <button class="side-btn" data-new="cmd">Command Prompt</button>
+      <div class="group-label">Views</div>
+      <button class="side-btn" id="go-room">Agent Room</button>
+      <button class="side-btn" id="toggle-browser">Browser</button>
+      <div class="spacer"></div>
+      <div id="status"></div>
+    </aside>
+
+    <main>
+      <header id="topbar">
+        <div id="tabs"></div>
+        <div class="segment">
+          <button id="seg-term" class="on">Terminal</button>
+          <button id="seg-room">Room</button>
+        </div>
+      </header>
+
+      <div id="workspace">
+        <div id="stage">
+          <div id="empty">
+            <p>No sessions open.</p>
+            <p class="muted">Start Claude Code or a shell from the sidebar. Ctrl+Shift+T opens PowerShell.</p>
+          </div>
+          <div id="term-host"></div>
+
+          <section id="room" hidden>
+            <div id="room-head">
+              <div class="room-title">Agent Room</div>
+              <div id="room-stats" class="muted"></div>
+              <div class="spacer"></div>
+              <button id="btn-back" hidden>All agents</button>
+              <button id="btn-select">Select all</button>
+              <button id="btn-stop">Stop selected</button>
+            </div>
+            <div id="room-grid"></div>
+            <form id="broadcast" autocomplete="off">
+              <div id="target" class="muted"></div>
+              <div class="compose">
+                <textarea id="prompt" rows="1" dir="auto" spellcheck="false"
+                  placeholder="Prompt for the selected agents. Enter sends, Shift+Enter adds a line, Up recalls the last one."></textarea>
+                <button id="send" type="submit" class="primary">Send</button>
+              </div>
+            </form>
+          </section>
+        </div>
+
+        <section id="browser" hidden>
+          <form id="url-form" autocomplete="off">
+            <input id="url" dir="ltr" placeholder="Search or enter an address" spellcheck="false">
+          </form>
+          <webview id="web" partition="persist:nexus" allowpopups></webview>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <div id="pane-store" hidden></div>
+
+  <script src="../../node_modules/@xterm/xterm/lib/xterm.js"></script>
+  <script src="../../node_modules/@xterm/addon-fit/lib/addon-fit.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
