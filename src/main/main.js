@@ -4,14 +4,14 @@ const path = require('node:path');
 const { app, BrowserWindow, Menu, shell } = require('electron');
 const ipc = require('./ipc');
 const sessions = require('./sessions');
-const { createWindow } = require('./window');
+const { createWindow, mainWindow } = require('./window');
 
 // One copy of the app at a time: a second launch brings the open window forward.
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on('second-instance', () => {
-    const win = BrowserWindow.getAllWindows()[0];
+    const win = mainWindow();
     if (!win) return;
     if (win.isMinimized()) win.restore();
     win.focus();

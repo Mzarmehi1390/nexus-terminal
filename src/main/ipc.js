@@ -1,7 +1,5 @@
 'use strict';
 
-const fs = require('node:fs');
-const path = require('node:path');
 const { ipcMain, clipboard, nativeTheme } = require('electron');
 const sessions = require('./sessions');
 const system = require('./system');
@@ -9,6 +7,7 @@ const git = require('./git');
 const hooks = require('./hooks');
 const files = require('./files');
 const detect = require('./detect');
+const browser = require('./browser-window');
 const { applyOverlay: windowOverlay } = require('./window');
 
 // The only channels the interface can use. Anything malformed is ignored, never passed on.
@@ -51,11 +50,15 @@ function register() {
 
   ipcMain.handle('sys:status', () => system.snapshot(sessions.count()));
   ipcMain.handle('theme:isDark', () => nativeTheme.shouldUseDarkColors);
-  // The browser's home page as a data URL: a custom protocol did not load inside the
-  // sandboxed webview, while a data URL always does. The source stays in home.html.
-  ipcMain.handle('browser:home', () => {
-    const html = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'home.html'), 'utf8');
-    return 'data:text/html;charset=utf-8,' + encodeURIComponent(html);
+  // The built-in browser is its own window; the renderer only opens, focuses and hears about it.
+  ipcMain.handle('browser:toggle', () => browser.toggle());
+  ipcMain.handle('browser:action', (_e, kind, arg) => {
+    if (typeof kind !== 'string' || kind.length > 20) return;
+    if (kind === 'navigate' && typeof arg === 'string' && /^https?:\/\//i.test(arg) && arg.length <= 2000) {
+      browser.action('navigate', arg);
+      return;
+    }
+    if (['back', 'forward', 'reload', 'home', 'close'].includes(kind)) browser.action(kind);
   });
   ipcMain.on('win:overlay', (_e, dark) => {
     if (typeof dark === 'boolean') windowOverlay(dark);

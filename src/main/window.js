@@ -7,13 +7,14 @@ const path = require('node:path');
 const LIGHT = { background: '#f4f5f8', symbol: '#1c1f26' };
 const DARK = { background: '#0b0c0f', symbol: '#e7e9ef' };
 
+let mainWin = null;
+
 // The caption buttons (minimize, maximize, close) follow the app's own theme, not only
 // the Windows one: the interface calls this whenever the user forces a theme.
 function applyOverlay(dark) {
-  const win = BrowserWindow.getAllWindows()[0];
-  if (!win || win.isDestroyed() || !win.setTitleBarOverlay) return;
+  if (!mainWin || mainWin.isDestroyed() || !mainWin.setTitleBarOverlay) return;
   try {
-    win.setTitleBarOverlay(dark ? DARK : LIGHT);
+    mainWin.setTitleBarOverlay(dark ? DARK : LIGHT);
   } catch {
     // Overlay controls are unavailable on this platform.
   }
@@ -40,8 +41,7 @@ function overlay() {
 }
 
 function createWindow() {
-  const win = new BrowserWindow({
-    width: 1320,
+  const win = new BrowserWindow({    width: 1320,
     height: 840,
     minWidth: 820,
     minHeight: 520,
@@ -88,7 +88,13 @@ function createWindow() {
   win.on('closed', () => nativeTheme.removeListener('updated', push));
 
   win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
+  mainWin = win;
   return win;
 }
 
-module.exports = { createWindow, applyOverlay };
+// The main window is where the interface lives; the browser window reports to it.
+function mainWindow() {
+  return mainWin && !mainWin.isDestroyed() ? mainWin : null;
+}
+
+module.exports = { createWindow, applyOverlay, mainWindow };

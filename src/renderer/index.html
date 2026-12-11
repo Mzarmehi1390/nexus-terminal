@@ -108,26 +108,6 @@
           </form>
         </div>
 
-        <section id="browser" hidden aria-label="Browser">
-          <div id="browser-bar">
-            <button class="icon" id="br-back" title="Back" aria-label="Back"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i></button>
-            <button class="icon" id="br-fwd" title="Forward" aria-label="Forward"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>
-            <button class="icon" id="br-reload" title="Reload" aria-label="Reload"><i class="fa-solid fa-rotate-right" aria-hidden="true"></i></button>
-            <form id="url-form" autocomplete="off">
-              <input id="url" dir="ltr" placeholder="Search or enter an address" spellcheck="false" aria-label="Address">
-            </form>
-            <button class="icon" id="br-close" title="Close the browser" aria-label="Close the browser"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
-          </div>
-          <div id="br-progress" hidden></div>
-          <div id="br-error" hidden>
-            <p class="err-title">This page could not load.</p>
-            <p class="muted" id="br-error-text"></p>
-            <p class="muted">Some sites refuse to run inside an app; open the link in Edge if it keeps failing.</p>
-            <button id="br-retry" class="primary">Try again</button>
-          </div>
-          <webview id="web" partition="persist:nexus"></webview>
-        </section>
-
         <section id="editor" hidden aria-label="Editor">
           <div id="editor-bar">
             <input id="ed-path" dir="ltr" placeholder="Full path, e.g. C:\Projects\my-app\src\main.js" spellcheck="false" aria-label="File path">

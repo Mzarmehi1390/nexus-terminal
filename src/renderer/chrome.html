@@ -1,0 +1,88 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Nexus Browser</title>
+  <link rel="stylesheet" href="../../node_modules/@fortawesome/fontawesome-free/css/all.min.css">
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      display: flex;
+      gap: 4px;
+      align-items: center;
+      height: 46px;
+      padding: 0 8px;
+      background: #101216;
+      border-bottom: 1px solid #24262e;
+      color: #e7e9ef;
+      font-family: "Segoe UI", system-ui, Tahoma, sans-serif;
+      user-select: none;
+      overflow: hidden;
+    }
+    button {
+      width: 32px; height: 32px;
+      flex: none;
+      border: 0; border-radius: 8px;
+      background: transparent; color: #a2a9b6;
+      font-size: 13px; cursor: pointer;
+    }
+    button:hover { background: rgba(255,255,255,.06); color: #e7e9ef; }
+    button:disabled { opacity: .3; cursor: default; }
+    #close:hover { color: #f0798a; }
+    form { flex: 1; min-width: 0; display: flex; }
+    input {
+      flex: 1; min-width: 0; height: 32px;
+      border: 1px solid #24262e; border-radius: 9px;
+      background: #0d0f13; color: #e7e9ef;
+      padding: 0 12px; font-size: 13px; outline: none;
+    }
+    input:focus { border-color: #7aa2ff; box-shadow: 0 0 0 3px rgba(122,162,255,.2); }
+  </style>
+</head>
+<body>
+  <button id="back" title="Back"><i class="fa-solid fa-arrow-left"></i></button>
+  <button id="fwd" title="Forward"><i class="fa-solid fa-arrow-right"></i></button>
+  <button id="reload" title="Reload"><i class="fa-solid fa-rotate-right"></i></button>
+  <button id="home" title="Home"><i class="fa-solid fa-house"></i></button>
+  <form id="f">
+    <input id="url" dir="ltr" placeholder="Search with Google, or type an address" spellcheck="false" autocomplete="off">
+  </form>
+  <button id="close" title="Close"><i class="fa-solid fa-xmark"></i></button>
+  <script>
+    const ui = window.browserUI;
+    const input = document.getElementById('url');
+    const back = document.getElementById('back');
+    const fwd = document.getElementById('fwd');
+
+    // A full address opens as it is, a bare host gets https, anything else is a search.
+    function target(v) {
+      const q = v.trim();
+      if (!q) return '';
+      if (/^https?:\/\//i.test(q)) return q;
+      if (/^localhost(:\d+)?(\/|$)/i.test(q)) return 'http://' + q;
+      if (!/\s/.test(q) && /\.[a-z]{2,}(\/|:|$)/i.test(q)) return 'https://' + q;
+      return 'https://www.google.com/search?q=' + encodeURIComponent(q);
+    }
+
+    document.getElementById('back').addEventListener('click', () => ui.action('back'));
+    document.getElementById('fwd').addEventListener('click', () => ui.action('forward'));
+    document.getElementById('reload').addEventListener('click', () => ui.action('reload'));
+    document.getElementById('home').addEventListener('click', () => ui.action('home'));
+    document.getElementById('close').addEventListener('click', () => ui.action('close'));
+
+    document.getElementById('f').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const t = target(input.value);
+      if (t) ui.action('navigate', t);
+    });
+
+    ui.onState((s) => {
+      input.value = s.url || '';
+      back.disabled = !s.canBack;
+      fwd.disabled = !s.canFwd;
+    });
+  </script>
+</body>
+</html>
