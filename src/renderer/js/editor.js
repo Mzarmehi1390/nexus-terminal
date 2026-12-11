@@ -1,28 +1,41 @@
 (() => {
   'use strict';
 
+  // The editor is a side panel like the browser, not a modal: it opens and closes from its
+  // own toolbar, so it can stay open next to a terminal while the agent works.
   const N = window.Nexus;
   const { $ } = N.util;
-  const dialog = $('#editor-dialog');
+  const panel = $('#editor');
   const path = $('#ed-path');
   const area = $('#ed-area');
   const status = $('#ed-status');
+  const goBtn = $('#go-editor');
   let current = ''; // the file the editor has open, empty until one is opened
 
-  $('#go-editor').addEventListener('click', () => {
-    dialog.showModal();
-    $('#go-editor').classList.add('active');
-    path.focus();
-  });
+  function paint(active) {
+    goBtn.classList.toggle('active', active);
+  }
 
-  // The sidebar keeps showing that the editor is open behind the dialog.
-  // Close is native now (a form with method="dialog"), so no JS is needed to dismiss it.
-  dialog.addEventListener('close', () => {
-    $('#go-editor').classList.remove('active');
+  function open() {
+    panel.hidden = false;
+    paint(true);
+    path.focus();
+  }
+
+  function close() {
+    panel.hidden = true;
+    paint(false);
     area.value = '';
     current = '';
     status.textContent = 'Enter a path and press Open. Only plain text up to 2 MB.';
+  }
+
+  goBtn.addEventListener('click', () => {
+    if (panel.hidden) open();
+    else close();
   });
+
+  $('#ed-close').addEventListener('click', close);
 
   async function load() {
     const p = path.value.trim();

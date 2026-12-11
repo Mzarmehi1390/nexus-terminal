@@ -1194,40 +1194,56 @@ dialog menu {
   user-select: text;
 }
 
-/* Editor dialog */
+/* Editor panel: a side panel like the browser, with its own toolbar. */
 
-#editor-dialog {
-  width: min(920px, calc(100vw - 28px));
+#editor {
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  flex: none;
+  position: relative;
+  width: clamp(320px, 38%, 560px);
+  min-height: 0;
+  border-left: 1px solid var(--line);
+  background: var(--panel);
 }
 
-.ed-path-row {
+#editor-bar {
   display: flex;
-  gap: 8px;
+  align-items: center;
+  gap: 4px;
   flex: none;
-  margin-bottom: 10px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+#editor-bar .icon {
+  width: 28px;
+  min-width: 28px;
+  min-height: 28px;
 }
 
 #ed-path {
   flex: 1;
   min-width: 0;
-  height: 36px;
+  height: 32px;
   font-family: var(--font-mono);
   font-size: 12.5px;
 }
 
 #ed-status {
   flex: none;
-  margin-bottom: 10px;
+  padding: 6px 10px;
   font-size: 12px;
+  border-bottom: 1px solid var(--line);
 }
 
 #ed-area {
   flex: 1;
-  min-height: 44vh;
+  min-height: 0;
   resize: none;
+  border: 0;
+  border-radius: 0;
+  background: var(--field);
   padding: 12px;
   font: 13px/1.65 var(--font-mono);
   tab-size: 2;
@@ -1332,13 +1348,10 @@ dialog menu {
     padding: 16px 14px 12px;
   }
 
-  .ed-path-row {
-    flex-wrap: wrap;
+  #editor {
+    width: 100%;
   }
 
-  #ed-path {
-    flex-basis: 100%;
-  }
 }
 
 @media (max-height: 620px) {

@@ -127,6 +127,17 @@
           </div>
           <webview id="web" partition="persist:nexus"></webview>
         </section>
+
+        <section id="editor" hidden aria-label="Editor">
+          <div id="editor-bar">
+            <input id="ed-path" dir="ltr" placeholder="Full path, e.g. C:\Projects\my-app\src\main.js" spellcheck="false" aria-label="File path">
+            <button class="icon" id="ed-open" title="Open" aria-label="Open"><i class="fa-solid fa-folder-open" aria-hidden="true"></i></button>
+            <button class="icon" id="ed-save" title="Save" aria-label="Save"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i></button>
+            <button class="icon" id="ed-close" title="Close the editor" aria-label="Close the editor"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+          </div>
+          <div id="ed-status" class="muted">Enter a path and press Open. Only plain text up to 2 MB.</div>
+          <textarea id="ed-area" dir="ltr" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea>
+        </section>
       </div>
     </main>
   </div>
@@ -207,20 +218,6 @@
         </menu>
       </div>
       <pre id="diff-pre" dir="ltr"></pre>
-    </form>
-  </dialog>
-
-  <dialog id="editor-dialog">
-    <form method="dialog">
-      <h2>Editor</h2>
-      <div class="ed-path-row">
-        <input id="ed-path" dir="ltr" placeholder="Full path, e.g. C:\Projects\my-app\src\main.js" spellcheck="false">
-        <button type="button" id="ed-open">Open</button>
-        <button type="button" id="ed-save" class="primary">Save</button>
-        <button type="submit" value="cancel" id="ed-close">Close</button>
-      </div>
-      <div id="ed-status" class="muted">Enter a path and press Open. Only plain text up to 2 MB.</div>
-      <textarea id="ed-area" dir="ltr" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea>
     </form>
   </dialog>
 

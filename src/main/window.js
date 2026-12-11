@@ -55,7 +55,9 @@ function createWindow() {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: true,
+      // The webview tag (the built-in browser) cannot run in a sandboxed renderer,
+      // so the window itself is not sandboxed; the pages inside the webview are.
+      sandbox: false,
       webviewTag: true,
     },
   });

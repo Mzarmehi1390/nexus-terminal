@@ -90,8 +90,11 @@ Interface (`src/renderer/`): `index.html` and `styles.css`, plus `js/`:
 - Split panes: each pane header has split-right and split-down buttons, or Ctrl+Shift+ArrowRight / Ctrl+Shift+ArrowDown. Dividers drag to resize; the layout is restored on the next start.
 - Find in terminal: Ctrl+Shift+F searches the whole scrollback of the active terminal, with a match counter.
 - SSH: "+ Add SSH" saves a connection (host, user, port, key). Starting one runs the Windows OpenSSH client in a tab. Credentials stay in your key file or ssh-agent; none are stored.
-- Editor: "Editor" opens a plain-text file (up to 2 MB) for reading and saving.
+- Editor: "Editor" opens a side panel (like the browser) for reading and saving plain-text
+  files up to 2 MB; it can stay open next to a terminal while an agent works.
 - System status: host, CPU, memory and uptime
+- The built-in browser runs in a `<webview>`, so the app window itself is not sandboxed
+  (Node stays out of the renderer and pages in the webview stay sandboxed and isolated).
 - Themes: Settings (the gear in the top bar) has the theme choice — System follows the
   Windows dark or light setting, or Dark and Light can be forced. Terminal colours are a
   tuned pair per theme, not a swap of the UI surfaces, and the window caption follows the
