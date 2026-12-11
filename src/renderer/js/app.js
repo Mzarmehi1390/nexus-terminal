@@ -5,11 +5,13 @@
   const { $ } = N.util;
 
   // Output and exits from the main process go to the session they belong to.
+  // rtl.js rewrites Persian and Arabic output into shaped, visual order first.
   N.bridge.onData((id, data) => {
     const s = N.sessions.find(id);
     if (!s) return;
     s.lastOutput = Date.now();
-    s.term.write(data);
+    if (N.rtl) N.rtl.write(s, data);
+    else s.term.write(data);
   });
 
   N.bridge.onExit((id, code) => {

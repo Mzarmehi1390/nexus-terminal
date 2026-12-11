@@ -107,18 +107,20 @@
 
   function close(s) {
     if (N.find && N.find.current() === s) N.find.close();
+    if (N.rtl) N.rtl.dispose(s);
     N.bridge.kill(s.id);
     s.resizeObserver.disconnect();
     s.term.dispose();
     s.pane.remove();
     s.tab.remove();
     store.sessions.splice(store.sessions.indexOf(s), 1);
-    // Remove its leaf from the split tree; a node with one child collapses to that child.
+    // Remove its leaf from the split tree. No empty space stays behind: a node
+    // collapses to its surviving child, and the root goes back to one empty leaf.
     function drop(node, parent, side) {
       if (node.type === 'leaf') {
         if (node.id !== s.id) return;
-        if (!parent) node.id = null;
-        else parent[side] = { type: 'leaf', id: null };
+        if (!parent) store.layout = { type: 'leaf', id: null };
+        else parent[side] = parent[side === 'a' ? 'b' : 'a'];
         return;
       }
       drop(node.a, node, 'a');

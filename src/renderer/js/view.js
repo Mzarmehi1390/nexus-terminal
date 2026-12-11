@@ -63,6 +63,7 @@
       iconButton('⌫', 'Clear the screen', () => s.term.clear()),
       iconButton('⬌', 'Split right', () => split(s, 'row')),
       iconButton('⬍', 'Split down', () => split(s, 'col')),
+      iconButton('×', 'Close this terminal', () => N.sessions.close(s)),
     );
     s.leafDot = dot;
     return head;

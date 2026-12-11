@@ -74,8 +74,10 @@ Interface (`src/renderer/`): `index.html` and `styles.css`, plus `js/`:
 - Desktop notifications when an agent needs input or ends while the window is in the background.
 - Persian and other right-to-left text: prompt fields follow the direction of the text,
   the console runs in UTF-8 (code page 65001), and the Persian keyboard works in the prompt field.
-  Typing Persian straight into a terminal is not shaped: use the input bar above the terminal,
-  which sends the text to the session once it is already shaped.
+- Persian and Arabic output is shaped and ordered: `rtl.js` rewrites the stream before it
+  reaches the terminal, so Persian words come out joined and read right to left, mixed with
+  English lines that stay untouched. The ⇆ button in the top bar turns the fix off, for the
+  rare full-screen program that draws its own frames.
 - Split panes: each pane header has split-right and split-down buttons, or Ctrl+Shift+ArrowRight / Ctrl+Shift+ArrowDown. Dividers drag to resize; the layout is restored on the next start.
 - Find in terminal: Ctrl+Shift+F searches the whole scrollback of the active terminal, with a match counter.
 - SSH: "+ Add SSH" saves a connection (host, user, port, key). Starting one runs the Windows OpenSSH client in a tab. Credentials stay in your key file or ssh-agent; none are stored.
@@ -127,8 +129,9 @@ portable exe, the installer and the `win-unpacked` folder as one artifact of the
 
 - Sessions run as your Windows user with full access to your files, the same as a terminal you open yourself.
 - Some sites refuse to load in the built-in browser; use a normal browser for those.
-- Right-to-left text inside the terminal is limited by xterm.js: it draws one character per
-  cell, so Persian output is unshaped and its order is a grid, not a paragraph. The input bar
-  avoids the problem for typing, because the text is shaped before it is sent. A real fix for
-  output needs a bidi renderer, which xterm.js does not have.
+- Closing a session removes its pane and collapses the split, so no empty space stays behind;
+  a pane split on purpose but never filled shows a "New PowerShell" button.
+- Persian and Arabic output is shaped and ordered by `rtl.js` before it reaches the terminal;
+  the ⇆ button in the top bar turns it off. A Persian word split across a redraw of a
+  full-screen program (Claude Code and other TUIs) may still come out wrong — the toggle is there for that.
 - Session restore starts fresh shells, not the old running processes. Worktree agents are re-created in the same folder, but their command has to be started again.

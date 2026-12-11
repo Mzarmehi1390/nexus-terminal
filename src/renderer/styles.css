@@ -1574,7 +1574,8 @@ body[data-composer="off"] #composer {
   display: none;
 }
 
-#toggle-composer.active {
+#toggle-composer.active,
+#toggle-rtl.active {
   color: var(--accent);
   background: var(--accent-soft);
 }
