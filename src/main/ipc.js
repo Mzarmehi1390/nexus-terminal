@@ -1,6 +1,6 @@
 'use strict';
 
-const { ipcMain, clipboard } = require('electron');
+const { ipcMain, clipboard, nativeTheme } = require('electron');
 const sessions = require('./sessions');
 const system = require('./system');
 const git = require('./git');
@@ -45,6 +45,7 @@ function register() {
   });
 
   ipcMain.handle('sys:status', () => system.snapshot(sessions.count()));
+  ipcMain.handle('theme:isDark', () => nativeTheme.shouldUseDarkColors);
   ipcMain.handle('clip:read', () => clipboard.readText());
   ipcMain.handle('clip:write', (_e, text) => clipboard.writeText(String(text)));
 }

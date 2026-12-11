@@ -1,19 +1,32 @@
 'use strict';
 
-const { BrowserWindow } = require('electron');
+const { BrowserWindow, nativeTheme } = require('electron');
 const path = require('node:path');
+
+// The window chrome follows the Windows theme, the same way the interface inside does.
+const LIGHT = { background: '#f4f5f8', symbol: '#1c1f26' };
+const DARK = { background: '#0b0c0f', symbol: '#e7e9ef' };
+
+function colors() {
+  return nativeTheme.shouldUseDarkColors ? DARK : LIGHT;
+}
+
+function overlay() {
+  const c = colors();
+  return { color: c.background, symbolColor: c.symbol, height: 40 };
+}
 
 function createWindow() {
   const win = new BrowserWindow({
-    width: 1280,
-    height: 800,
-    minWidth: 900,
-    minHeight: 560,
+    width: 1320,
+    height: 840,
+    minWidth: 820,
+    minHeight: 520,
     title: 'Nexus Terminal',
-    backgroundColor: '#0c0e12',
+    backgroundColor: colors().background,
     autoHideMenuBar: true,
     titleBarStyle: 'hidden',
-    titleBarOverlay: { color: '#0c0e12', symbolColor: '#d7dce4', height: 40 },
+    titleBarOverlay: overlay(),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -30,6 +43,15 @@ function createWindow() {
     webPreferences.contextIsolation = true;
     webPreferences.sandbox = true;
   });
+
+  // Windows can switch theme while the app is open: repaint the caption buttons and tell the interface.
+  const push = () => {
+    if (win.isDestroyed()) return;
+    win.setTitleBarOverlay(overlay());
+    win.webContents.send('theme:native', nativeTheme.shouldUseDarkColors);
+  };
+  nativeTheme.on('updated', push);
+  win.on('closed', () => nativeTheme.removeListener('updated', push));
 
   win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
   return win;

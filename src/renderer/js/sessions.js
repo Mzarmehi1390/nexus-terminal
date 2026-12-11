@@ -27,10 +27,12 @@
     const pane = h('div', 'pane');
     const term = new Terminal({
       cursorBlink: true,
-      fontFamily: 'Cascadia Mono, Consolas, Tahoma, monospace',
+      fontFamily: 'Cascadia Code, Cascadia Mono, Consolas, Tahoma, monospace',
       fontSize: 13,
+      lineHeight: 1.25,
+      letterSpacing: 0,
       scrollback: 10000,
-      theme: config.THEME,
+      theme: N.theme ? N.theme.terminalTheme() : config.THEME,
     });
     const fitAddon = new FitAddon.FitAddon();
     term.loadAddon(fitAddon);

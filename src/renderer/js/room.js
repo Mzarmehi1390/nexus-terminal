@@ -44,6 +44,7 @@
     check.type = 'checkbox';
     check.checked = s.checked;
     check.title = 'Include in broadcast';
+    check.setAttribute('aria-label', 'Include in broadcast');
     check.addEventListener('change', () => {
       s.checked = check.checked;
       update();
@@ -105,11 +106,16 @@
     }
 
     const parts = [];
-    if (count.input) parts.push(`${count.input} need input`);
-    if (count.working) parts.push(`${count.working} working`);
-    if (count.idle) parts.push(`${count.idle} idle`);
-    if (count.exited) parts.push(`${count.exited} exited`);
-    els.stats.textContent = parts.join(' · ') || 'No agents';
+    if (count.input) parts.push(['stat-input', `${count.input} need input`]);
+    if (count.working) parts.push(['stat-working', `${count.working} working`]);
+    if (count.idle) parts.push(['stat-idle', `${count.idle} idle`]);
+    if (count.exited) parts.push(['stat-exited', `${count.exited} exited`]);
+    els.stats.replaceChildren();
+    if (!parts.length) els.stats.textContent = 'No agents';
+    for (const [cls, text] of parts) {
+      if (els.stats.childNodes.length) els.stats.append(document.createTextNode(' · '));
+      els.stats.append(h('span', cls, text));
+    }
 
     const n = targets().length;
     els.target.textContent = n ? `Sending to ${n} agent${n === 1 ? '' : 's'}` : 'No agents selected';

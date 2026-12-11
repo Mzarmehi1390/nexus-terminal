@@ -26,6 +26,59 @@
 
   $('#go-room').addEventListener('click', () => N.view.setView('room'));
 
+  // The sidebar: collapsible on a wide window, a drawer under 980px. The choice is remembered.
+  const backdrop = $('#side-backdrop');
+  const narrow = () => window.matchMedia('(max-width: 980px)').matches;
+  const KEY_SIDE = 'nexus.side';
+
+  function setSide(open) {
+    document.body.dataset.side = open ? 'open' : 'closed';
+    backdrop.hidden = !(open && narrow());
+    try {
+      localStorage.setItem(KEY_SIDE, open ? 'open' : 'closed');
+    } catch {
+      // Storage is unavailable; the choice lasts until the app closes.
+    }
+  }
+
+  let storedSide = true;
+  try {
+    const v = localStorage.getItem(KEY_SIDE);
+    if (v === 'open' || v === 'closed') storedSide = v === 'open';
+  } catch {
+    // No storage: the sidebar starts open on a wide window.
+  }
+  setSide(narrow() ? false : storedSide);
+
+  $('#collapse-side').addEventListener('click', () => setSide(false));
+  $('#open-side').addEventListener('click', () => setSide(true));
+  backdrop.addEventListener('click', () => setSide(false));
+
+  window.addEventListener('resize', () => {
+    // Crossing the breakpoint resets the drawer, so it can never hang over the terminals.
+    const n = narrow();
+    if (n !== setSide.wasNarrow) {
+      setSide.wasNarrow = n;
+      if (!n) {
+        let v = true;
+        try {
+          const s = localStorage.getItem(KEY_SIDE);
+          if (s === 'open' || s === 'closed') v = s === 'open';
+        } catch {
+          // Keep the default.
+        }
+        setSide(v);
+      } else {
+        setSide(false);
+      }
+    }
+  });
+  setSide.wasNarrow = narrow();
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && narrow() && document.body.dataset.side === 'open') setSide(false);
+  });
+
   // The toggle decides whether Claude Code hook events or the text guess decide an agent's status.
   const hooksBtn = $('#go-hooks');
   const paintHooks = () => {

@@ -1,58 +1,72 @@
 <!doctype html>
-<html lang="en" dir="ltr">
+<html lang="en" dir="ltr" data-theme="dark">
 <head>
   <meta charset="utf-8">
+  <meta name="color-scheme" content="dark light">
   <title>Nexus Terminal</title>
+  <script>
+    // Paints the stored theme before the first frame, so opening the window never flashes white.
+    try {
+      const p = localStorage.getItem('nexus.theme') || 'system';
+      const dark = p === 'dark' || (p === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+    } catch (e) {
+      document.documentElement.dataset.theme = 'dark';
+    }
+  </script>
   <link rel="stylesheet" href="../../node_modules/@xterm/xterm/css/xterm.css">
   <link rel="stylesheet" href="styles.css">
 </head>
-<body>
+<body data-side="open">
   <div id="app">
-    <aside id="sidebar">
-      <div class="brand">Nexus</div>
-      <div class="group-label">Start</div>
-      <button class="side-btn" data-new="claude">Claude Code</button>
-      <button class="side-btn" data-new="powershell">PowerShell</button>
-      <button class="side-btn" data-new="cmd">Command Prompt</button>
-      <button class="side-btn" data-new="wsl">WSL</button>
-      <div class="group-label">Your CLIs</div>
-      <div id="clis"></div>
-      <button class="side-btn" id="add-wt">New agent in worktree</button>
-      <button class="side-btn" id="add-cli">+ Add CLI</button>
-      <div class="group-label">SSH</div>
-      <div id="ssh-list"></div>
-      <button class="side-btn" id="add-ssh">+ Add SSH</button>
-      <div class="group-label">Views</div>
-      <button class="side-btn" id="go-room">Agent Room</button>
-      <button class="side-btn" id="go-editor">Editor</button>
-      <button class="side-btn" id="go-hooks">Agent status: hooks</button>
-      <button class="side-btn" id="toggle-browser">Browser</button>
-      <div class="spacer"></div>
-      <div id="status"></div>
+    <aside id="sidebar" aria-label="Sessions and views">
+      <div class="brand-row">
+        <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Nexus</div>
+        <button class="icon" id="collapse-side" title="Hide the sidebar" aria-label="Hide the sidebar">‹</button>
+      </div>
+      <div class="side-scroll">
+        <div class="group-label">Start</div>
+        <button class="side-btn" data-new="claude">Claude Code</button>
+        <button class="side-btn" data-new="powershell">PowerShell</button>
+        <button class="side-btn" data-new="cmd">Command Prompt</button>
+        <button class="side-btn" data-new="wsl">WSL</button>
+        <div class="group-label">Your CLIs</div>
+        <div id="clis"></div>
+        <button class="side-btn" id="add-wt">New agent in worktree</button>
+        <button class="side-btn" id="add-cli">+ Add CLI</button>
+        <div class="group-label">SSH</div>
+        <div id="ssh-list"></div>
+        <button class="side-btn" id="add-ssh">+ Add SSH</button>
+        <div class="group-label">Views</div>
+        <button class="side-btn" id="go-room">Agent Room</button>
+        <button class="side-btn" id="go-editor">Editor</button>
+        <button class="side-btn" id="toggle-browser">Browser</button>
+      </div>
+      <div class="side-foot">
+        <button class="side-btn" id="go-hooks">Agent status: hooks</button>
+        <button class="side-btn" id="cycle-theme">Theme: System</button>
+        <div id="status"></div>
+      </div>
     </aside>
+    <div id="side-backdrop" hidden></div>
 
     <main>
       <header id="topbar">
-        <div id="tabs"></div>
-        <div class="segment">
+        <button class="icon" id="open-side" title="Show the sidebar" aria-label="Show the sidebar">☰</button>
+        <div id="tabs" role="tablist" aria-label="Sessions"></div>
+        <div class="segment" role="group" aria-label="View">
           <button id="seg-term" class="on">Terminal</button>
           <button id="seg-room">Room</button>
         </div>
       </header>
 
-      <div id="findbar" hidden>
-        <input id="find-input" placeholder="Find in terminal (Ctrl+Shift+F)" dir="auto" spellcheck="false">
-        <span id="find-count" class="muted"></span>
-        <button class="icon" id="find-prev" title="Previous match">↑</button>
-        <button class="icon" id="find-next" title="Next match">↓</button>
-        <button class="icon" id="find-close" title="Close find">×</button>
-      </div>
-
       <div id="workspace">
         <div id="stage">
           <div id="empty">
-            <p>No sessions open.</p>
-            <p class="muted">Start Claude Code or a shell from the sidebar. Ctrl+Shift+T opens PowerShell.</p>
+            <p class="empty-title">No sessions yet</p>
+            <p class="muted">Start Claude Code or a shell from the sidebar.</p>
+            <p class="muted"><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>T</kbd> opens PowerShell · <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>A</kbd> opens the room</p>
           </div>
           <div id="term-host"></div>
 
@@ -75,11 +89,19 @@
               </div>
             </form>
           </section>
+
+          <div id="findbar" hidden>
+            <input id="find-input" placeholder="Find in terminal" dir="auto" spellcheck="false" aria-label="Find in terminal">
+            <span id="find-count" class="muted" aria-live="polite"></span>
+            <button class="icon" id="find-prev" title="Previous match" aria-label="Previous match">↑</button>
+            <button class="icon" id="find-next" title="Next match" aria-label="Next match">↓</button>
+            <button class="icon" id="find-close" title="Close find" aria-label="Close find">×</button>
+          </div>
         </div>
 
-        <section id="browser" hidden>
+        <section id="browser" hidden aria-label="Browser">
           <form id="url-form" autocomplete="off">
-            <input id="url" dir="ltr" placeholder="Search or enter an address" spellcheck="false">
+            <input id="url" dir="ltr" placeholder="Search or enter an address" spellcheck="false" aria-label="Address">
           </form>
           <webview id="web" partition="persist:nexus" allowpopups></webview>
         </section>
@@ -182,6 +204,7 @@
   <script src="../../node_modules/@xterm/addon-fit/lib/addon-fit.js"></script>
   <script src="../../node_modules/@xterm/addon-search/lib/addon-search.js"></script>
   <script src="js/core.js"></script>
+  <script src="js/theme.js"></script>
   <script src="js/sessions.js"></script>
   <script src="js/keys.js"></script>
   <script src="js/view.js"></script>

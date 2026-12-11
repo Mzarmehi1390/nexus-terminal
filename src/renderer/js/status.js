@@ -32,7 +32,7 @@
     const mem = Math.round((s.memUsed / s.memTotal) * 100);
     el.append(
       h('div', 'host', s.host),
-      h('div', '', s.platform),
+      h('div', 'platform', s.platform),
       meter('CPU', s.cpu, s.cpu + '%'),
       meter('Memory', mem, `${gb(s.memUsed)} / ${gb(s.memTotal)}`),
       h('div', 'uptime', `Uptime ${uptime(s.uptime)} · ${s.sessions} open`),

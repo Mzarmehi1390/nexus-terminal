@@ -22,14 +22,14 @@ Main process (`src/main/`):
 Interface (`src/renderer/`): `index.html` and `styles.css`, plus `js/`:
 
 - `core.js`: shared namespace, settings and helpers (every other file adds to `window.Nexus`)
+- `theme.js`: dark / light themes: the Windows preference, per-theme terminal palettes
 - `sessions.js`: start, fit and close terminals
 - `keys.js`: keyboard shortcuts
-- `view.js`: tabs and the switch between terminal and room
+- `view.js`: tabs, split panes and the switch between terminal and room
 - `agents.js`: working, needs input, idle and exited states
 - `room.js`: Agent Room cards and broadcast
 - `browser.js`: built-in browser
 - `status.js`: system status
-- `agents.js`: runs the status tick and the hook poll
 - `worktrees.js`: new worktree agents and refreshing their changes
 - `search.js`: Ctrl+Shift+F search inside the terminal scrollback
 - `ssh.js`: saved SSH connections, started through the Windows OpenSSH client
@@ -69,6 +69,11 @@ Interface (`src/renderer/`): `index.html` and `styles.css`, plus `js/`:
 - Editor: "Editor" opens a plain-text file (up to 2 MB) for reading and saving.
 - Built-in browser: side panel with its own persistent session
 - System status: host, CPU, memory and uptime
+- Themes: the interface follows the Windows dark or light setting, and "Theme" in the sidebar
+  cycles System / Dark / Light. Terminal colours are a tuned pair per theme, not a swap of the
+  UI surfaces, and the window caption follows the Windows theme live.
+- Layout: the sidebar collapses on a wide window and becomes a drawer below 980px; the room
+  grid, dialogs, find bar and terminal panes reflow down to 760px without clipping.
 
 ## Run it from source
 

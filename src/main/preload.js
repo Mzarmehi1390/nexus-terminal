@@ -11,6 +11,8 @@ contextBridge.exposeInMainWorld('nexus', {
   onData: (cb) => ipcRenderer.on('pty:data', (_e, id, data) => cb(id, data)),
   onExit: (cb) => ipcRenderer.on('pty:exit', (_e, id, code) => cb(id, code)),
   status: () => ipcRenderer.invoke('sys:status'),
+  nativeTheme: () => ipcRenderer.invoke('theme:isDark'),
+  onNativeTheme: (cb) => ipcRenderer.on('theme:native', (_e, dark) => cb(dark)),
   readClipboard: () => ipcRenderer.invoke('clip:read'),
   writeClipboard: (text) => ipcRenderer.invoke('clip:write', text),
   worktree: (repo, name) => ipcRenderer.invoke('git:worktree', repo, name),

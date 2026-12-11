@@ -15,6 +15,7 @@
   const iconButton = (text, title, onClick) => {
     const b = h('button', 'icon', text);
     b.title = title;
+    b.setAttribute('aria-label', title);
     b.addEventListener('click', onClick);
     return b;
   };
