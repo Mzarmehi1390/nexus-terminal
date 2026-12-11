@@ -24,44 +24,66 @@ const SOURCE = path.join(__dirname, '..', 'assets', 'icon.png');
 // The icon, as a vector drawing so every edge stays crisp at any size.
 const SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
   <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+    <linearGradient id="edge" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#a855f7"/>
-      <stop offset="0.55" stop-color="#6d6cf6"/>
-      <stop offset="1" stop-color="#3882f6"/>
+      <stop offset="0.5" stop-color="#7c6cf6"/>
+      <stop offset="1" stop-color="#38bdf8"/>
     </linearGradient>
-    <filter id="soft" x="-40%" y="-40%" width="180%" height="180%">
-      <feGaussianBlur stdDeviation="7"/>
+    <linearGradient id="left" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#c084fc"/>
+      <stop offset="0.5" stop-color="#8b5cf6"/>
+      <stop offset="1" stop-color="#5b21b6"/>
+    </linearGradient>
+    <linearGradient id="diag" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f5b8ff"/>
+      <stop offset="0.35" stop-color="#a78bfa"/>
+      <stop offset="0.7" stop-color="#38bdf8"/>
+      <stop offset="1" stop-color="#2563eb"/>
+    </linearGradient>
+    <linearGradient id="right" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7dd3fc"/>
+      <stop offset="0.5" stop-color="#38bdf8"/>
+      <stop offset="1" stop-color="#1d4ed8"/>
+    </linearGradient>
+    <linearGradient id="board" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0a0a12"/>
+      <stop offset="1" stop-color="#0e0c1a"/>
+    </linearGradient>
+    <filter id="glow" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="8"/>
     </filter>
-    <filter id="soft2" x="-40%" y="-40%" width="180%" height="180%">
-      <feGaussianBlur stdDeviation="3"/>
+    <filter id="glow2" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="3.5"/>
     </filter>
   </defs>
 
-  <!-- the board -->
-  <rect x="10" y="10" width="236" height="236" rx="52" fill="#0a0a15"/>
-  <rect x="10" y="10" width="236" height="236" rx="52" fill="none" stroke="url(#g)" stroke-width="3.5" opacity="0.95"/>
-  <rect x="10" y="10" width="236" height="236" rx="52" fill="none" stroke="url(#g)" stroke-width="9" opacity="0.28" filter="url(#soft2)"/>
+  <!-- the board and its neon border -->
+  <rect x="10" y="10" width="236" height="236" rx="54" fill="url(#board)"/>
+  <rect x="12" y="12" width="232" height="232" rx="52" fill="none" stroke="url(#edge)" stroke-width="9" opacity="0.45" filter="url(#glow)"/>
+  <rect x="12" y="12" width="232" height="232" rx="52" fill="none" stroke="url(#edge)" stroke-width="3.5"/>
 
-  <!-- the ring -->
-  <rect x="37" y="37" width="182" height="182" rx="42" fill="none" stroke="url(#g)" stroke-width="2.5" opacity="0.6" filter="url(#soft2)"/>
+  <!-- the wide circle behind the mark -->
+  <circle cx="128" cy="130" r="96" fill="none" stroke="url(#edge)" stroke-width="2.5" opacity="0.55" filter="url(#glow2)"/>
 
-  <!-- the N: right bar first, the diagonal folds over it, the left bar last -->
-  <g stroke-linecap="round" stroke-linejoin="round" fill="none">
-    <g filter="url(#soft)" opacity="0.55">
-      <path d="M180 68 V188" stroke="url(#g)" stroke-width="30"/>
-      <path d="M106 76 L182 184" stroke="url(#g)" stroke-width="30"/>
-      <path d="M104 68 V188" stroke="url(#g)" stroke-width="30"/>
+  <!-- the N ribbon: right bar, then the diagonal folded over it, then the left bar -->
+  <g stroke-linecap="round" fill="none">
+    <g filter="url(#glow)" opacity="0.6">
+      <path d="M182 74 V186" stroke="url(#right)" stroke-width="32"/>
+      <path d="M100 86 L182 184" stroke="url(#diag)" stroke-width="36"/>
+      <path d="M98 80 V196" stroke="url(#left)" stroke-width="32"/>
     </g>
-    <path d="M180 68 V188" stroke="url(#g)" stroke-width="30"/>
-    <path d="M106 76 L182 184" stroke="url(#g)" stroke-width="30"/>
-    <path d="M104 68 V188" stroke="url(#g)" stroke-width="30"/>
+    <path d="M182 74 V186" stroke="url(#right)" stroke-width="32"/>
+    <path d="M100 86 L182 184" stroke="url(#diag)" stroke-width="36"/>
+    <path d="M98 80 V196" stroke="url(#left)" stroke-width="32"/>
   </g>
 
   <!-- the terminal prompt -->
-  <g stroke="#eef2ff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="0.96">
-    <path d="M100 146 L118 164 L100 182"/>
+  <g filter="url(#glow2)" opacity="0.9">
+    <path d="M110 150 L129 169 L110 188" stroke="#bfdbfe" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <rect x="138" y="180" width="28" height="8" rx="4" fill="#bfdbfe"/>
   </g>
-  <rect x="128" y="176" width="28" height="8" rx="4" fill="#eef2ff" opacity="0.96"/>
+  <path d="M110 150 L129 169 L110 188" stroke="#e0f2fe" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <rect x="138" y="180" width="28" height="8" rx="4" fill="#e0f2fe"/>
 </svg>`;
 
 async function main() {
