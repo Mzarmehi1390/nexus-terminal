@@ -1,9 +1,17 @@
 'use strict';
 
-const { app, BrowserWindow, Menu, shell } = require('electron');
+const fs = require('node:fs');
+const path = require('node:path');
+const { app, BrowserWindow, Menu, protocol, shell } = require('electron');
 const ipc = require('./ipc');
 const sessions = require('./sessions');
 const { createWindow } = require('./window');
+
+// The built-in browser's home page is served by the app itself, so the first page is
+// Nexus' own with a search box, and it never depends on the network.
+protocol.registerSchemesAsPrivileged([
+  { scheme: 'nexus', privileges: { standard: true, secure: true, supportFetchAPI: true } },
+]);
 
 // One copy of the app at a time: a second launch brings the open window forward.
 if (!app.requestSingleInstanceLock()) {
@@ -22,6 +30,12 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(() => {
     // No default menu: its Ctrl+W (close window) and Ctrl+R (reload) would clash with the terminal.
     Menu.setApplicationMenu(null);
+
+    // nexus://home and any other nexus:// address serve the browser's home page.
+    const home = path.join(__dirname, '..', 'renderer', 'home.html');
+    protocol.handle('nexus', () => new Response(fs.readFileSync(home), {
+      headers: { 'content-type': 'text/html; charset=utf-8' },
+    }));
 
     // Links opened from the terminal or the built-in browser go to the default browser.
     app.on('web-contents-created', (_e, contents) => {

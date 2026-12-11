@@ -15,7 +15,8 @@
   const reload = $('#br-reload');
   const toggleBtn = $('#toggle-browser');
 
-  const HOME = 'https://www.google.com/';
+  // The home page the app serves itself: a search box with quick links.
+  const HOME = 'nexus://home';
   const KEY = 'nexus.browser.url';
 
   function remember() {
@@ -25,6 +26,12 @@
     } catch {
       // Storage is unavailable; the page is not remembered.
     }
+  }
+
+  // The address bar shows nothing on the home page.
+  function paintUrl() {
+    const u = web.getURL();
+    url.value = u === HOME ? '' : u;
   }
 
   // A full address opens as it is, a bare host gets https, and anything else is a search.
@@ -99,7 +106,7 @@
     web.addEventListener(ev, () => {
       errorBox.hidden = true;
       loading(true);
-      url.value = web.getURL();
+      paintUrl();
       hidButtons();
       remember();
     }));

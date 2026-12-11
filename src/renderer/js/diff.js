@@ -20,6 +20,15 @@
     }
   }
 
+  // Closing empties the patch first: a dialog holding a large diff repaints slowly otherwise.
+  function closeDialog() {
+    dialog.close();
+  }
+
+  dialog.addEventListener('close', () => {
+    pre.textContent = '';
+  });
+
   $('#diff-copy').addEventListener('click', async () => {
     try {
       await N.bridge.writeClipboard(pre.textContent);
@@ -28,7 +37,8 @@
     }
   });
 
-  $('#diff-close').addEventListener('click', () => dialog.close());
+  $('#diff-close').addEventListener('click', closeDialog);
+  dialog.addEventListener('cancel', closeDialog);
 
   N.diff = { open };
 })();

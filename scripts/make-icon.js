@@ -1,9 +1,10 @@
 'use strict';
 
-// Draws the Nexus Terminal app icon — the agent room: a terminal pane linked to two
-// agent panes with their status lights — and writes build/icon.png (256x256 RGBA) and
-// build/icon.ico. Pure Node, no dependencies: the pixels are drawn by hand and the
-// PNG and ICO containers are written here, so the build machine only runs this once.
+// Draws the Nexus Terminal app icon: a dark rounded square with a neon purple-to-blue
+// gradient border and ring, a large gradient "N" whose diagonal flows purple into blue,
+// and a light terminal prompt ">_" inside — the agent room with a terminal at heart.
+// It writes build/icon.png (256x256 RGBA) and build/icon.ico. Pure Node, no
+// dependencies: the pixels are drawn by hand and the containers are written here.
 // Run with: node scripts/make-icon.js
 
 const fs = require('node:fs');
@@ -14,8 +15,17 @@ const S = 256;
 const px = Buffer.alloc(S * S * 4, 0); // RGBA, top-left origin
 
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
-// Soft edge over about one and a half pixels.
-const edge = (d) => clamp01(0.75 - d);
+const edge = (d) => clamp01(0.75 - d); // soft antialiased edge
+
+// Linear blend of the brand gradient at t (0 purple, 1 blue).
+function brand(t) {
+  const k = clamp01(t);
+  return [
+    Math.round(168 + (56 - 168) * k),
+    Math.round(85 + (130 - 85) * k),
+    Math.round(247 + (246 - 247) * k),
+  ];
+}
 
 // One over operation: src over dst, straight alpha.
 function put(x, y, c, a) {
@@ -23,13 +33,13 @@ function put(x, y, c, a) {
   const i = (y * S + x) * 4;
   const da = px[i + 3] / 255;
   const oa = a + da * (1 - a);
+  if (oa <= 0) return;
   px[i] = Math.round((c[0] * a + px[i] * da * (1 - a)) / oa);
   px[i + 1] = Math.round((c[1] * a + px[i + 1] * da * (1 - a)) / oa);
   px[i + 2] = Math.round((c[2] * a + px[i + 2] * da * (1 - a)) / oa);
   px[i + 3] = Math.round(oa * 255);
 }
 
-// Signed distance to a rounded rectangle, negative inside.
 function rrSDF(x, y, x0, y0, x1, y1, r) {
   const cx = (x0 + x1) / 2;
   const cy = (y0 + y1) / 2;
@@ -40,67 +50,71 @@ function rrSDF(x, y, x0, y0, x1, y1, r) {
   return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r;
 }
 
-function fillRoundRect(x0, y0, x1, y1, r, color, tint) {
-  for (let y = Math.floor(y0 - 2); y <= Math.ceil(y1 + 2); y++) {
-    for (let x = Math.floor(x0 - 2); x <= Math.ceil(x1 + 2); x++) {
-      put(x, y, tint ? tint(y) : color, edge(rrSDF(x, y, x0, y0, x1, y1, r)));
-    }
-  }
+// Distance to a line segment.
+function segSDF(x, y, ax, ay, bx, by) {
+  const abx = bx - ax;
+  const aby = by - ay;
+  const t = clamp01(((x - ax) * abx + (y - ay) * aby) / (abx * abx + aby * aby));
+  return Math.hypot(x - (ax + abx * t), y - (ay + aby * t));
 }
 
-function strokeRoundRect(x0, y0, x1, y1, r, w, color) {
-  for (let y = Math.floor(y0 - 2); y <= Math.ceil(y1 + 2); y++) {
-    for (let x = Math.floor(x0 - 2); x <= Math.ceil(x1 + 2); x++) {
-      const outer = edge(rrSDF(x, y, x0, y0, x1, y1, r));
-      const inner = edge(rrSDF(x, y, x0 + w, y0 + w, x1 - w, y1 - w, Math.max(0, r - w)));
-      put(x, y, color, Math.min(outer, 1 - inner));
-    }
-  }
+// ---- the drawing ---------------------------------------------------------
+
+// Palette
+const BG_A = [11, 10, 22];
+const BG_B = [17, 15, 32];
+const WHITE = [238, 242, 255];
+
+// The three strokes of the N and the prompt, as rounded shapes. Each entry carries a
+// signed distance function and a colour picked by where the pixel sits.
+function shapeN(x, y) {
+  const d1 = rrSDF(x, y, 88, 66, 120, 196, 13); // left bar
+  const d2 = rrSDF(x, y, 168, 66, 200, 196, 13); // right bar
+  const d3 = segSDF(x, y, 96, 76, 192, 186) - 15; // diagonal
+  return Math.min(d1, d2, d3);
 }
 
-function fillCircle(cx, cy, r, color) {
-  for (let y = Math.floor(cy - r - 2); y <= Math.ceil(cy + r + 2); y++) {
-    for (let x = Math.floor(cx - r - 2); x <= Math.ceil(cx + r + 2); x++) {
-      put(x, y, color, edge(Math.hypot(x - cx, y - cy) - r));
-    }
-  }
+function promptAt(x, y) {
+  const c1 = segSDF(x, y, 100, 148, 118, 166); // the >
+  const c2 = segSDF(x, y, 118, 166, 100, 184);
+  const bar = rrSDF(x, y, 126, 174, 152, 182, 4); // the _
+  return Math.min(c1 - 4, c2 - 4, bar);
 }
 
-const ACCENT = [122, 162, 255];
-const PANEL = [30, 34, 44];
-const PANEL_LINE = [62, 70, 88];
-const GREEN = [85, 209, 153];
-const AMBER = [230, 192, 95];
-const BG_TOP = [26, 30, 40];
-const BG_BOTTOM = [10, 12, 17];
-const tint = (y) => {
-  const t = y / S;
-  return [
-    Math.round(BG_TOP[0] + (BG_BOTTOM[0] - BG_TOP[0]) * t),
-    Math.round(BG_TOP[1] + (BG_BOTTOM[1] - BG_TOP[1]) * t),
-    Math.round(BG_TOP[2] + (BG_BOTTOM[2] - BG_TOP[2]) * t),
-  ];
-};
+for (let y = 0; y < S; y++) {
+  for (let x = 0; x < S; x++) {
+    const g = brand((x - 40) / 176);
 
-// The board
-fillRoundRect(14, 14, 242, 242, 52, null, tint);
+    // The board with a dark vertical gradient, and its neon outer border.
+    const board = rrSDF(x, y, 12, 12, 244, 244, 54);
+    if (board <= 0) {
+      const t = y / S;
+      put(x, y, [
+        Math.round(BG_A[0] + (BG_B[0] - BG_A[0]) * t),
+        Math.round(BG_A[1] + (BG_B[1] - BG_A[1]) * t),
+        Math.round(BG_A[2] + (BG_B[2] - BG_A[2]) * t),
+      ], 1);
+    }
+    const border = Math.abs(board + 2.5) - 2.5;
+    put(x, y, g, clamp01(edge(Math.abs(board + 2) - 2) * 0.9));
+    if (border > 0) put(x, y, g, 0.35 * Math.exp(-border / 7));
 
-// Left: the terminal pane, with a cursor block inside
-strokeRoundRect(46, 52, 118, 204, 16, 5, ACCENT);
-fillRoundRect(60, 74, 68, 100, 4, ACCENT);
-fillRoundRect(60, 110, 104, 118, 4, PANEL_LINE);
+    // The ring inside the board.
+    const ring = Math.abs(rrSDF(x, y, 38, 38, 218, 218, 44)) - 1.6;
+    if (ring <= 0) put(x, y, g, 0.85);
+    else put(x, y, g, 0.3 * Math.exp(-ring / 8));
 
-// The nexus: a link from the terminal to the agent column
-fillRoundRect(112, 84, 140, 92, 4, ACCENT);
+    // The N: a soft neon glow first, then the gradient stroke itself.
+    const n = shapeN(x, y);
+    if (n > 0) put(x, y, g, 0.30 * Math.exp(-n / 10));
+    if (n <= 0) put(x, y, g, 1);
 
-// Right: two agent cards with their status lights
-fillRoundRect(140, 52, 208, 118, 14, PANEL);
-strokeRoundRect(140, 52, 208, 118, 14, 2, PANEL_LINE);
-fillCircle(178, 85, 11, GREEN);
-
-fillRoundRect(140, 126, 208, 192, 14, PANEL);
-strokeRoundRect(140, 126, 208, 192, 14, 2, PANEL_LINE);
-fillCircle(178, 159, 11, AMBER);
+    // The prompt, lit light blue-white.
+    const p = promptAt(x, y);
+    if (p <= 0) put(x, y, WHITE, 1);
+    else if (p < 9) put(x, y, WHITE, 0.22 * Math.exp(-p / 5));
+  }
+}
 
 // ---- PNG -----------------------------------------------------------------
 

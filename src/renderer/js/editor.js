@@ -16,8 +16,16 @@
   });
 
   // The sidebar keeps showing that the editor is open behind the dialog.
+  // Closing empties the text first: a dialog holding megabytes repaints slowly otherwise.
+  function closeDialog() {
+    dialog.close();
+  }
+
   dialog.addEventListener('close', () => {
     $('#go-editor').classList.remove('active');
+    area.value = '';
+    current = '';
+    status.textContent = 'Enter a path and press Open. Only plain text up to 2 MB.';
   });
 
   async function load() {
@@ -50,7 +58,8 @@
 
   $('#ed-open').addEventListener('click', load);
   $('#ed-save').addEventListener('click', save);
-  $('#ed-close').addEventListener('click', () => dialog.close());
+  $('#ed-close').addEventListener('click', closeDialog);
+  dialog.addEventListener('cancel', closeDialog);
 
   path.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {

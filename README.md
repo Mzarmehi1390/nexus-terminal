@@ -56,10 +56,11 @@ Interface (`src/renderer/`): `index.html` and `styles.css`, plus `js/`:
   it into the active session as a UTF-8 paste, then Enter. This is the reliable way to type a
   Persian prompt into a terminal UI: the browser shapes the text, the terminal only forwards it.
   Enter sends, Shift+Enter adds a line, and the keyboard button in the top bar hides the bar.
-- Built-in browser: opens Google on first use, remembers the last page, keeps its own session
-  (cookies and logins), and has back, forward, reload and close in its toolbar. Its sidebar
-  button stays highlighted while the panel is open. Some sites refuse to run in an embedded
-  view; the error card says so and the link can be opened in Edge.
+- Built-in browser: its first page is the app's own home (`nexus://home`, served by the app
+  itself) with a Google search box and quick links. It remembers the last page, keeps its own
+  session (cookies and logins), and has back, forward, reload and close in its toolbar. Its
+  sidebar button stays highlighted while the panel is open. Some sites refuse to run in an
+  embedded view; the error card says so and the link can be opened in Edge.
 - Worktree agents: "New agent in worktree" gives an agent its own branch (`nexus/NAME`) and
   folder next to the repository, so agents never edit the same files. Its card shows the
   changes against its last commit, refreshed every 5 seconds. Git must be installed and on PATH.
@@ -95,10 +96,28 @@ Interface (`src/renderer/`): `index.html` and `styles.css`, plus `js/`:
   Windows dark or light setting, or Dark and Light can be forced. Terminal colours are a
   tuned pair per theme, not a swap of the UI surfaces, and the window caption follows the
   Windows theme live.
-- Icons: the interface uses drawn SVG icons in the Lucide style, and the app's own icon —
-  the agent room: a terminal pane linked to two agent cards with their status lights —
-  is drawn by `scripts/make-icon.js` into `build/icon.png` and `build/icon.ico` for the
-  exe, the installer and the taskbar.
+- Icons: the interface uses Font Awesome Free icons, and the app's own icon — a dark tile
+  with a neon purple-to-blue "N" and a terminal prompt inside — is drawn by
+  `scripts/make-icon.js` into `build/icon.png` and `build/icon.ico`. The same icon goes to
+  the portable exe, the installed app and `win-unpacked`, plus the taskbar and the window.
+- Session names stay dense: when "PowerShell 2" of two open sessions closes, the remaining
+  one becomes "PowerShell 1"; names the user chose (worktree agents, SSH labels) are untouched.
+
+## What "stable" means here
+
+Every push to `main` is checked on GitHub against this list:
+
+- The syntax of every source file parses, the packaged Windows build succeeds, and the
+  prebuilt terminal module is present.
+- The split-pane layout is depth-limited and self-pruning, so a corrupted or restored
+  layout can never hang the interface or blank the window; anything that cannot be
+  decoded or rendered falls back to a single pane.
+- Closing a session kills its process (also on quit), disposes its terminal and clears
+  its timers, so nothing stays behind in memory.
+- Every request from the interface is validated in the main process; commands are
+  length-limited and run without a shell reading them; no secrets are stored.
+- The settings, theme and session list survive a restart; a failed restore degrades to a
+  fresh layout instead of failing the start.
 - Layout: the sidebar collapses on a wide window and becomes a drawer below 980px; the room
   grid, dialogs, find bar and terminal panes reflow down to 760px without clipping.
 

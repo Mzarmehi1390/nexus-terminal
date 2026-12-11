@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>New tab — Nexus</title>
+  <style>
+    :root { color-scheme: light dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, Tahoma, sans-serif;
+      background:
+        radial-gradient(900px 420px at 50% -10%, rgba(122, 162, 255, 0.13), transparent 70%),
+        radial-gradient(700px 380px at 85% 110%, rgba(168, 85, 247, 0.10), transparent 70%),
+        light-dark(#f4f5f8, #0b0c10);
+      color: light-dark(#1c1f26, #e7e9ef);
+    }
+    main { width: min(560px, 88vw); text-align: center; }
+    .mark {
+      width: 56px; height: 56px; margin: 0 auto 14px;
+      border-radius: 15px;
+      display: grid; place-items: center;
+      background: linear-gradient(135deg, #a855f7, #3882f6);
+      color: #fff; font-weight: 800; font-size: 26px;
+      box-shadow: 0 10px 30px rgba(80, 110, 250, 0.35);
+      font-family: "Segoe UI", system-ui, sans-serif;
+    }
+    h1 { margin: 0 0 18px; font-size: 20px; font-weight: 650; letter-spacing: 0.01em; }
+    form { display: flex; gap: 8px; }
+    input {
+      flex: 1; height: 46px; padding: 0 16px;
+      border-radius: 11px;
+      border: 1px solid light-dark(#e5e8ef, #262a35);
+      background: light-dark(#ffffff, #14161d);
+      color: inherit;
+      font-size: 14px;
+      outline: none;
+    }
+    input:focus { border-color: #7aa2ff; box-shadow: 0 0 0 3px rgba(122, 162, 255, 0.25); }
+    button {
+      height: 46px; padding: 0 18px;
+      border: 0; border-radius: 11px;
+      background: linear-gradient(135deg, #a855f7, #3882f6);
+      color: #fff; font-size: 14px; font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { filter: brightness(1.07); }
+    .links { margin-top: 22px; display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; }
+    .links a {
+      color: light-dark(#5a6273, #a2a9b6);
+      font-size: 12.5px;
+      text-decoration: none;
+      padding: 6px 10px;
+      border-radius: 8px;
+    }
+    .links a:hover { color: inherit; background: light-dark(rgba(17,24,39,.05), rgba(255,255,255,.06)); }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="mark">N</div>
+    <h1>Nexus Browser</h1>
+    <form id="f">
+      <input id="q" placeholder="Search with Google, or type an address" dir="auto" autofocus
+        autocomplete="off" spellcheck="false">
+      <button type="submit">Search</button>
+    </form>
+    <div class="links">
+      <a href="https://github.com">GitHub</a>
+      <a href="https://stackoverflow.com">Stack Overflow</a>
+      <a href="https://developer.mozilla.org">MDN</a>
+      <a href="https://www.google.com">Google</a>
+    </div>
+  </main>
+  <script>
+    const q = document.getElementById('q');
+    document.getElementById('f').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const v = q.value.trim();
+      if (!v) return;
+      const isAddress = /^https?:\/\//i.test(v)
+        || /^localhost(:\d+)?(\/|$)/i.test(v)
+        || (!/\s/.test(v) && /\.[a-z]{2,}(:|\/|$)/i.test(v));
+      location.href = isAddress
+        ? (/^https?:\/\//i.test(v) ? v : 'https://' + v)
+        : 'https://www.google.com/search?q=' + encodeURIComponent(v);
+    });
+  </script>
+</body>
+</html>

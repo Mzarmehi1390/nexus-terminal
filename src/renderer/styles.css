@@ -1580,18 +1580,18 @@ body[data-composer="off"] #composer {
   background: var(--accent-soft);
 }
 
-/* Drawn icons fill their buttons evenly. */
-button.icon svg {
+/* Font Awesome icons fill their buttons evenly. */
+button.icon i {
   display: block;
-  width: 16px;
-  height: 16px;
+  font-size: 13px;
+  line-height: 1;
   margin: auto;
 }
 
-.leaf-head button.icon svg,
-.tab .icon svg {
-  width: 14px;
-  height: 14px;
+.leaf-head button.icon i,
+.tab .icon i,
+#findbar .icon i {
+  font-size: 12px;
 }
 
 /* Settings dialog */

@@ -8,6 +8,25 @@
 
   const find = (id) => store.sessions.find((s) => s.id === id) || null;
 
+  // Names stay dense: after one closes, the next of the same kind takes the freed number,
+  // so two open sessions are always "… 1" and "… 2". Only names that follow that
+  // pattern are touched — a worktree agent or an SSH label the user chose stays as it is.
+  function renumber() {
+    const next = new Map();
+    for (const x of store.sessions) {
+      const m = x.name.match(/^(.*\S)\s\d+$/);
+      if (!m) continue;
+      const base = m[1];
+      const n = (next.get(base) || 0) + 1;
+      next.set(base, n);
+      const name = base + ' ' + n;
+      if (name !== x.name) {
+        x.name = name;
+        if (x.tabLabel) x.tabLabel.textContent = name;
+      }
+    }
+  }
+
   // Refits a terminal to its pane and tells the main process the new size.
   function fit(s) {
     if (!s.pane.isConnected || s.pane.offsetWidth === 0) return;
@@ -92,6 +111,7 @@
       store.layout = { type: 'leaf', id: s.id };
     }
     N.view.addTab(s);
+    renumber();
     N.view.render();
     if (N.persistence) N.persistence.save();
 
@@ -144,6 +164,7 @@
     store.layout = layout || { type: 'leaf', id: null };
     if (store.active === s) store.active = store.sessions[store.sessions.length - 1] || null;
     if (store.focused === s) store.focused = null;
+    renumber();
     N.view.render();
     if (N.persistence) N.persistence.save();
   }

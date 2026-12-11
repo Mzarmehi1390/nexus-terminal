@@ -30,9 +30,11 @@
       N.sessions.close(s);
     });
     const tab = h('div', 'tab');
-    tab.append(dot, h('span', '', s.name), x);
+    const label = h('span', '', s.name);
+    tab.append(dot, label, x);
     tab.addEventListener('click', () => N.sessions.select(s));
     s.tab = tab;
+    s.tabLabel = label;
     s.tabDot = dot;
     els.tabs.appendChild(tab);
   }

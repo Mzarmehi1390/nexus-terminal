@@ -149,5 +149,5 @@
 
   if (!ready) apply();
 
-  N.theme = { apply, cycle, terminalTheme, current: effective, preference: () => pref };
+  N.theme = { apply, set, cycle, terminalTheme, current: effective, preference: () => pref };
 })();
