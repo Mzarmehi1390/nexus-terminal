@@ -96,7 +96,8 @@
       c.dot.className = 'dot ' + s.prev;
       c.stateEl.className = 'state ' + s.prev;
       c.stateEl.textContent = config.STATE[s.prev];
-      c.foot.textContent = `${s.sent} sent · ${s.lastOutput ? 'output ' + ago(s.lastOutput) : 'no output yet'}`;
+      const diff = s.diff ? ` · ${s.diff}` : '';
+      c.foot.textContent = `${s.sent} sent · ${s.lastOutput ? 'output ' + ago(s.lastOutput) : 'no output yet'}${diff}`;
     }
 
     const parts = [];

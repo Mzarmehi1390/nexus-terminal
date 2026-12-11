@@ -13,4 +13,6 @@ contextBridge.exposeInMainWorld('nexus', {
   status: () => ipcRenderer.invoke('sys:status'),
   readClipboard: () => ipcRenderer.invoke('clip:read'),
   writeClipboard: (text) => ipcRenderer.invoke('clip:write', text),
+  worktree: (repo, name) => ipcRenderer.invoke('git:worktree', repo, name),
+  changes: (cwd) => ipcRenderer.invoke('git:changes', cwd),
 });

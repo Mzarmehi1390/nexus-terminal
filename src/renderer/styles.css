@@ -512,3 +512,11 @@ dialog menu {
   margin: 12px 0 0;
   padding: 0;
 }
+
+
+.error {
+  min-height: 1em;
+  margin: 0 0 8px;
+  color: var(--bad);
+  font-size: 12px;
+}

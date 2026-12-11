@@ -14,6 +14,7 @@ Main process (`src/main/`):
 - `sessions.js`: terminal processes (node-pty)
 - `profiles.js`: the program each session starts
 - `system.js`: CPU, memory and uptime
+- `git.js`: worktrees for agents and their changes
 - `preload.js`: the only bridge between the interface and the system
 
 Interface (`src/renderer/`): `index.html` and `styles.css`, plus `js/`:
@@ -26,6 +27,7 @@ Interface (`src/renderer/`): `index.html` and `styles.css`, plus `js/`:
 - `room.js`: Agent Room cards and broadcast
 - `browser.js`: built-in browser
 - `status.js`: system status
+- `worktrees.js`: new worktree agents and refreshing their changes
 - `app.js`: wiring and start
 
 ## Features
@@ -33,6 +35,10 @@ Interface (`src/renderer/`): `index.html` and `styles.css`, plus `js/`:
 - Sessions: Claude Code, PowerShell, Command Prompt and WSL, as tabs
 - Your CLIs: add any command from the sidebar's "+ Add CLI" (for example `codex`, `gemini`
   or `aider`). It runs in a Windows console with UTF-8 on, so it must be on your PATH.
+- Worktree agents: "New agent in worktree" gives an agent its own branch (`nexus/NAME`) and
+  folder next to the repository, so agents never edit the same files. Its card shows the
+  changes against its last commit, refreshed every 5 seconds. Git must be installed and on PATH.
+  Worktrees stay on disk after an agent closes; remove them with `git worktree remove`.
 - Agent Room: every session as a card with its live terminal, a status and a footer
   (prompts sent, time of last output):
   - Working: output in the last few seconds

@@ -17,6 +17,7 @@
       <button class="side-btn" data-new="wsl">WSL</button>
       <div class="group-label">Your CLIs</div>
       <div id="clis"></div>
+      <button class="side-btn" id="add-wt">New agent in worktree</button>
       <button class="side-btn" id="add-cli">+ Add CLI</button>
       <div class="group-label">Views</div>
       <button class="side-btn" id="go-room">Agent Room</button>
@@ -73,6 +74,28 @@
     </main>
   </div>
 
+  <dialog id="wt-dialog">
+    <form id="wt-form" autocomplete="off">
+      <h2>New agent in a worktree</h2>
+      <label>Repository folder
+        <input id="wt-repo" dir="ltr" required spellcheck="false" placeholder="C:\Projects\my-app">
+      </label>
+      <label>Agent name
+        <input id="wt-name" dir="auto" required maxlength="40" pattern="[A-Za-z0-9_-]+" spellcheck="false"
+          placeholder="fix-login">
+      </label>
+      <label>Command
+        <input id="wt-cli" dir="ltr" required maxlength="300" value="claude" spellcheck="false">
+      </label>
+      <p class="muted">Creates branch nexus/NAME and a separate folder next to the repository, so agents do not write over each other.</p>
+      <p id="wt-error" class="error"></p>
+      <menu>
+        <button type="button" id="wt-cancel">Cancel</button>
+        <button type="submit" class="primary">Create</button>
+      </menu>
+    </form>
+  </dialog>
+
   <dialog id="cli-dialog">
     <form id="cli-form" method="dialog">
       <h2>Add a CLI</h2>
@@ -104,6 +127,7 @@
   <script src="js/browser.js"></script>
   <script src="js/status.js"></script>
   <script src="js/clis.js"></script>
+  <script src="js/worktrees.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

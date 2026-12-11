@@ -1,5 +1,6 @@
 'use strict';
 
+const fs = require('node:fs');
 const os = require('node:os');
 const pty = require('node-pty');
 const { resolve } = require('./profiles');
@@ -7,6 +8,12 @@ const { resolve } = require('./profiles');
 const ptys = new Map(); // session id -> node-pty process
 
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, Number(n) || lo));
+
+// A session starts in its worktree when the request names one that still exists; otherwise in the home folder.
+function workingFolder(spec) {
+  const dir = typeof spec === 'object' && typeof spec?.cwd === 'string' ? spec.cwd : '';
+  return dir && fs.existsSync(dir) ? dir : os.homedir();
+}
 
 // Starts a terminal process for a session and streams its output to the window that asked.
 function create(sender, id, spec, cols, rows) {
@@ -17,7 +24,7 @@ function create(sender, id, spec, cols, rows) {
     name: 'xterm-256color',
     cols: clamp(cols, 2, 500),
     rows: clamp(rows, 2, 200),
-    cwd: os.homedir(),
+    cwd: workingFolder(spec),
     env: process.env,
   });
   ptys.set(id, proc);

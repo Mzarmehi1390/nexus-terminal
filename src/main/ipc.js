@@ -3,6 +3,7 @@
 const { ipcMain, clipboard } = require('electron');
 const sessions = require('./sessions');
 const system = require('./system');
+const git = require('./git');
 
 // The only channels the interface can use. Anything malformed is ignored, never passed on.
 function register() {
@@ -23,6 +24,12 @@ function register() {
 
   ipcMain.on('pty:kill', (_e, id) => {
     if (isText(id)) sessions.kill(id);
+  });
+
+  ipcMain.handle('git:worktree', (_e, repo, name) => git.createWorktree(repo, name));
+  ipcMain.handle('git:changes', (_e, cwd) => {
+    if (!isText(cwd)) throw new Error('Invalid folder');
+    return git.changes(cwd);
   });
 
   ipcMain.handle('sys:status', () => system.snapshot(sessions.count()));

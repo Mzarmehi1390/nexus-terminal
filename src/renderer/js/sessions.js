@@ -38,6 +38,8 @@
       id: Date.now().toString(36) + Math.random().toString(36).slice(2),
       name: `${base} ${n}`,
       profile: spec,
+      cwd: typeof spec === 'object' ? spec.cwd || null : null,
+      diff: '',
       term,
       fit: fitAddon,
       pane,
