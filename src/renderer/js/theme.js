@@ -76,15 +76,9 @@
     return TERM[effective()];
   }
 
-  function paintButton() {
-    const btn = document.getElementById('cycle-theme');
-    if (!btn) return;
-    btn.textContent = 'Theme: ' + LABEL[pref];
-    btn.title = 'Follow Windows, or force a theme. Now: ' + LABEL[pref];
-  }
-
   // Applies the theme to the page and to every open terminal, then refits them: the font can
   // change width a little between themes and a stale grid would clip the last column.
+  // The theme itself is chosen in Settings (the gear in the top bar).
   function apply() {
     const mode = effective();
     document.documentElement.dataset.theme = mode;
@@ -96,7 +90,6 @@
         // The terminal was disposed with its session.
       }
     }
-    paintButton();
     requestAnimationFrame(() => {
       for (const s of N.store.sessions) {
         try {
@@ -155,9 +148,6 @@
   }
 
   if (!ready) apply();
-
-  const btn = document.getElementById('cycle-theme');
-  if (btn) btn.addEventListener('click', cycle);
 
   N.theme = { apply, cycle, terminalTheme, current: effective, preference: () => pref };
 })();

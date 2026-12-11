@@ -6,6 +6,7 @@
   "main": "src/main/main.js",
   "scripts": {
     "start": "electron .",
+    "icon": "node scripts/make-icon.js",
     "build": "electron-builder --win --publish never"
   },
   "dependencies": {
@@ -21,6 +22,7 @@
   "build": {
     "appId": "app.nexus.terminal",
     "productName": "Nexus Terminal",
+    "icon": "build/icon.ico",
     "directories": {
       "output": "dist"
     },

@@ -57,16 +57,16 @@
     const stateEl = h('span', 'state');
     stateEl.title = s.exact ? 'Reported by Claude Code hooks' : 'Guessed from the terminal text';
 
-    const stop = iconButton('■', 'Stop (Ctrl+C)', () => {
+    const stop = iconButton('square', 'Stop (Ctrl+C)', () => {
       if (!s.exited) N.bridge.write(s.id, '\x03');
     });
-    const expand = iconButton(expanded ? '⤡' : '⤢', expanded ? 'Back to all agents' : 'Expand', () => focus(s));
-    const close = iconButton('×', 'Close', () => N.sessions.close(s));
+    const expand = iconButton(expanded ? 'minimize' : 'maximize', expanded ? 'Back to all agents' : 'Expand', () => focus(s));
+    const close = iconButton('x', 'Close', () => N.sessions.close(s));
 
     const head = h('div', 'card-head');
     head.append(check, dot, name, stateEl, stop, expand, close);
     if (s.cwd) {
-      head.insertBefore(iconButton('Δ', 'Show changes against the last commit', () => N.diff.open(s)), close);
+      head.insertBefore(iconButton('compare', 'Show changes against the last commit', () => N.diff.open(s)), close);
     }
 
     const body = h('div', 'card-body');

@@ -22,8 +22,10 @@ Main process (`src/main/`):
 
 Interface (`src/renderer/`): `index.html` and `styles.css`, plus `js/`:
 
+- `icons.js`: the drawn SVG icons (Lucide style) every button uses
 - `core.js`: shared namespace, settings and helpers (every other file adds to `window.Nexus`)
 - `theme.js`: dark / light themes: the Windows preference, per-theme terminal palettes
+- `settings.js`: the settings dialog — theme, text fix, input bar — opened by the gear in the top bar
 - `sessions.js`: start, fit and close terminals
 - `keys.js`: keyboard shortcuts
 - `view.js`: tabs, split panes and the switch between terminal and room
@@ -89,9 +91,14 @@ Interface (`src/renderer/`): `index.html` and `styles.css`, plus `js/`:
 - SSH: "+ Add SSH" saves a connection (host, user, port, key). Starting one runs the Windows OpenSSH client in a tab. Credentials stay in your key file or ssh-agent; none are stored.
 - Editor: "Editor" opens a plain-text file (up to 2 MB) for reading and saving.
 - System status: host, CPU, memory and uptime
-- Themes: the interface follows the Windows dark or light setting, and "Theme" in the sidebar
-  cycles System / Dark / Light. Terminal colours are a tuned pair per theme, not a swap of the
-  UI surfaces, and the window caption follows the Windows theme live.
+- Themes: Settings (the gear in the top bar) has the theme choice — System follows the
+  Windows dark or light setting, or Dark and Light can be forced. Terminal colours are a
+  tuned pair per theme, not a swap of the UI surfaces, and the window caption follows the
+  Windows theme live.
+- Icons: the interface uses drawn SVG icons in the Lucide style, and the app's own icon —
+  the agent room: a terminal pane linked to two agent cards with their status lights —
+  is drawn by `scripts/make-icon.js` into `build/icon.png` and `build/icon.ico` for the
+  exe, the installer and the taskbar.
 - Layout: the sidebar collapses on a wide window and becomes a drawer below 980px; the room
   grid, dialogs, find bar and terminal panes reflow down to 760px without clipping.
 

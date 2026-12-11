@@ -1,11 +1,23 @@
 'use strict';
 
-const { BrowserWindow, nativeTheme, shell } = require('electron');
+const { BrowserWindow, nativeImage, nativeTheme, shell } = require('electron');
+const fs = require('node:fs');
 const path = require('node:path');
 
 // The window chrome follows the Windows theme, the same way the interface inside does.
 const LIGHT = { background: '#f4f5f8', symbol: '#1c1f26' };
 const DARK = { background: '#0b0c0f', symbol: '#e7e9ef' };
+
+// The app icon drawn by scripts/make-icon.js, shown on the window in development;
+// the packaged exe carries it in its own resources.
+function appIcon() {
+  try {
+    const img = nativeImage.createFromPath(path.join(__dirname, '..', '..', 'build', 'icon.png'));
+    return img.isEmpty() ? undefined : img;
+  } catch {
+    return undefined;
+  }
+}
 
 function colors() {
   return nativeTheme.shouldUseDarkColors ? DARK : LIGHT;
@@ -27,6 +39,7 @@ function createWindow() {
     autoHideMenuBar: true,
     titleBarStyle: 'hidden',
     titleBarOverlay: overlay(),
+    icon: appIcon(),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,

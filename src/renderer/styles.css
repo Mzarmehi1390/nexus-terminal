@@ -1579,3 +1579,89 @@ body[data-composer="off"] #composer {
   color: var(--accent);
   background: var(--accent-soft);
 }
+
+/* Drawn icons fill their buttons evenly. */
+button.icon svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+  margin: auto;
+}
+
+.leaf-head button.icon svg,
+.tab .icon svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* Settings dialog */
+#settings-dialog {
+  min-width: 340px;
+  max-width: 420px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-xl);
+  background: var(--panel);
+  color: var(--text);
+  padding: 20px;
+  box-shadow: var(--shadow-md);
+}
+
+#settings-dialog::backdrop {
+  background: var(--scrim);
+}
+
+.set-group {
+  margin-bottom: var(--space-4);
+}
+
+.set-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  margin-bottom: var(--space-2);
+}
+
+#theme-choices {
+  display: inline-flex;
+}
+
+#theme-choices button {
+  min-width: 72px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--muted);
+  border-radius: 0;
+}
+
+#theme-choices button:first-child {
+  border-radius: var(--radius) 0 0 var(--radius);
+}
+
+#theme-choices button:last-child {
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+
+#theme-choices button + button {
+  border-left: none;
+}
+
+#theme-choices button.on {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.set-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  cursor: pointer;
+  color: var(--text);
+}
+
+.set-check input {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--accent);
+}

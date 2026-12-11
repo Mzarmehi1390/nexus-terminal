@@ -18,6 +18,10 @@ jobs:
       - name: Install dependencies
         run: npm install
 
+      # Draws build/icon.png and build/icon.ico for the installer and the exe.
+      - name: Draw the app icon
+        run: node scripts/make-icon.js
+
       # Parse-check every JS file in src/ (node --check works on Windows too).
       - name: Check syntax
         shell: pwsh

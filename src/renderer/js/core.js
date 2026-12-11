@@ -12,11 +12,14 @@
     return n;
   };
 
-  const iconButton = (text, title, onClick) => {
-    const b = h('button', 'icon', text);
+  const iconButton = (name, title, onClick) => {
+    const b = h('button', 'icon');
     b.title = title;
     b.setAttribute('aria-label', title);
     b.addEventListener('click', onClick);
+    const svg = window.NexusIcons && window.NexusIcons.icon(name);
+    if (svg) b.appendChild(svg);
+    else b.textContent = name;
     return b;
   };
 

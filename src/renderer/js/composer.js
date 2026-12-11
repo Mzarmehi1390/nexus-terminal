@@ -92,5 +92,5 @@
   setVisible(stored === 'on');
   sync();
 
-  N.composer = { sync };
+  N.composer = { sync, setVisible };
 })();

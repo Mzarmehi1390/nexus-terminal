@@ -25,7 +25,7 @@
 
   function addTab(s) {
     const dot = h('span', 'dot');
-    const x = iconButton('×', 'Close', (e) => {
+    const x = iconButton('x', 'Close', (e) => {
       e.stopPropagation();
       N.sessions.close(s);
     });
@@ -44,7 +44,7 @@
       const label = h('span', 'leaf-name muted', 'Empty pane');
       const newBtn = h('button', 'leaf-name', 'New PowerShell');
       newBtn.addEventListener('click', () => N.sessions.create('powershell'));
-      const remove = iconButton('×', 'Remove this empty pane', () => removeEmpty(node));
+      const remove = iconButton('x', 'Remove this empty pane', () => removeEmpty(node));
       head.append(label, newBtn, remove);
       return head;
     }
@@ -61,10 +61,10 @@
       dot,
       name,
       cwd,
-      iconButton('⌫', 'Clear the screen', () => s.term.clear()),
-      iconButton('⬌', 'Split right', () => split(s, 'row')),
-      iconButton('⬍', 'Split down', () => split(s, 'col')),
-      iconButton('×', 'Close this terminal', () => N.sessions.close(s)),
+      iconButton('eraser', 'Clear the screen', () => s.term.clear()),
+      iconButton('columns', 'Split right', () => split(s, 'row')),
+      iconButton('rows', 'Split down', () => split(s, 'col')),
+      iconButton('x', 'Close this terminal', () => N.sessions.close(s)),
     );
     s.leafDot = dot;
     return head;

@@ -315,7 +315,7 @@
     s.rtlState = null;
   }
 
-  // The ⇆ button in the top bar.
+  // The ⇆ button in the top bar and the checkbox in Settings share this state.
   const btn = document.getElementById('toggle-rtl');
   function paint() {
     btn.classList.toggle('active', enabled());
@@ -323,17 +323,21 @@
       ? 'Persian and Arabic are shaped and ordered in the terminal. Click to turn this off.'
       : 'Terminals show Persian and Arabic raw. Click to shape and order them.';
   }
-  btn.addEventListener('click', () => {
+
+  function setEnabled(on) {
     try {
-      localStorage.setItem(KEY, enabled() ? 'off' : 'on');
+      localStorage.setItem(KEY, on ? 'on' : 'off');
     } catch {
       // Storage is unavailable; the choice lasts until the app closes.
     }
     // Anything still buffered goes out as it came in.
     for (const s of N.store.sessions) flush(s);
     paint();
-  });
+    if (N.settings) N.settings.paint();
+  }
+
+  btn.addEventListener('click', () => setEnabled(!enabled()));
   paint();
 
-  N.rtl = { write, flush, dispose };
+  N.rtl = { write, flush, dispose, enabled, setEnabled };
 })();
