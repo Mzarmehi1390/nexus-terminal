@@ -19,8 +19,12 @@
       <div id="clis"></div>
       <button class="side-btn" id="add-wt">New agent in worktree</button>
       <button class="side-btn" id="add-cli">+ Add CLI</button>
+      <div class="group-label">SSH</div>
+      <div id="ssh-list"></div>
+      <button class="side-btn" id="add-ssh">+ Add SSH</button>
       <div class="group-label">Views</div>
       <button class="side-btn" id="go-room">Agent Room</button>
+      <button class="side-btn" id="go-editor">Editor</button>
       <button class="side-btn" id="toggle-browser">Browser</button>
       <div class="spacer"></div>
       <div id="status"></div>
@@ -34,6 +38,14 @@
           <button id="seg-room">Room</button>
         </div>
       </header>
+
+      <div id="findbar" hidden>
+        <input id="find-input" placeholder="Find in terminal (Ctrl+Shift+F)" dir="auto" spellcheck="false">
+        <span id="find-count" class="muted"></span>
+        <button class="icon" id="find-prev" title="Previous match">↑</button>
+        <button class="icon" id="find-next" title="Next match">↓</button>
+        <button class="icon" id="find-close" title="Close find">×</button>
+      </div>
 
       <div id="workspace">
         <div id="stage">
@@ -114,10 +126,60 @@
     </form>
   </dialog>
 
+  <dialog id="ssh-dialog">
+    <form id="ssh-form" method="dialog" autocomplete="off">
+      <h2>Add an SSH connection</h2>
+      <label>Host
+        <input id="ssh-host" dir="ltr" required maxlength="200" spellcheck="false" placeholder="my-server.example.com">
+      </label>
+      <label>Name (optional)
+        <input id="ssh-name" dir="auto" maxlength="40" spellcheck="false" placeholder="my-server">
+      </label>
+      <label>User (optional)
+        <input id="ssh-user" dir="ltr" maxlength="100" spellcheck="false" placeholder="root">
+      </label>
+      <label>Port
+        <input id="ssh-port" dir="ltr" maxlength="5" value="22" spellcheck="false">
+      </label>
+      <label>Private key file (optional)
+        <input id="ssh-key" dir="ltr" maxlength="300" spellcheck="false" placeholder="C:\Users\me\.ssh\id_ed25519">
+      </label>
+      <p class="muted">Uses the OpenSSH client included with Windows. Credentials stay in your ssh-agent or your key file.</p>
+      <menu>
+        <button value="cancel" formnovalidate>Cancel</button>
+        <button value="ok" class="primary">Add</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <dialog id="diff-dialog">
+    <div class="diff-head">
+      <h2 id="diff-title">Changes</h2>
+      <menu>
+        <button id="diff-copy">Copy patch</button>
+        <button id="diff-close" class="primary">Close</button>
+      </menu>
+    </div>
+    <pre id="diff-pre" dir="ltr"></pre>
+  </dialog>
+
+  <dialog id="editor-dialog">
+    <h2>Editor</h2>
+    <div class="ed-path-row">
+      <input id="ed-path" dir="ltr" placeholder="Full path, e.g. C:\Projects\my-app\src\main.js" spellcheck="false">
+      <button id="ed-open">Open</button>
+      <button id="ed-save" class="primary">Save</button>
+      <button id="ed-close">Close</button>
+    </div>
+    <div id="ed-status" class="muted">Enter a path and press Open. Only plain text up to 2 MB.</div>
+    <textarea id="ed-area" dir="ltr" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea>
+  </dialog>
+
   <div id="pane-store" hidden></div>
 
   <script src="../../node_modules/@xterm/xterm/lib/xterm.js"></script>
   <script src="../../node_modules/@xterm/addon-fit/lib/addon-fit.js"></script>
+  <script src="../../node_modules/@xterm/addon-search/lib/addon-search.js"></script>
   <script src="js/core.js"></script>
   <script src="js/sessions.js"></script>
   <script src="js/keys.js"></script>
@@ -128,6 +190,11 @@
   <script src="js/status.js"></script>
   <script src="js/clis.js"></script>
   <script src="js/worktrees.js"></script>
+  <script src="js/search.js"></script>
+  <script src="js/ssh.js"></script>
+  <script src="js/diff.js"></script>
+  <script src="js/editor.js"></script>
+  <script src="js/persistence.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

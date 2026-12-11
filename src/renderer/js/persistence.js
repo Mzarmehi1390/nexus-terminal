@@ -1,0 +1,100 @@
+(() => {
+  'use strict';
+
+  const N = window.Nexus;
+  const { store } = N;
+  const KEY = 'nexus.layout';
+
+  // The layout is stored by session position, not by id: ids change on every start.
+  function encode(node, index) {
+    if (!node) return null;
+    if (node.type === 'leaf') {
+      return { t: 'l', i: node.id === null ? -1 : (index.get(node.id) ?? -1) };
+    }
+    return { t: 'n', d: node.dir, s: typeof node.share === 'number' ? node.share : 50, a: encode(node.a, index), b: encode(node.b, index) };
+  }
+
+  function decode(node, ids) {
+    if (!node || typeof node.t !== 'string') return { type: 'leaf', id: null };
+    if (node.t === 'l') {
+      return { type: 'leaf', id: node.i >= 0 ? (ids[node.i] ?? null) : null };
+    }
+    return {
+      type: 'node',
+      dir: node.d === 'col' ? 'col' : 'row',
+      share: typeof node.s === 'number' ? node.s : 50,
+      a: decode(node.a, ids),
+      b: decode(node.b, ids),
+    };
+  }
+
+  let busy = false; // while restoring, nothing is written back
+
+  function save() {
+    if (busy) return;
+    try {
+      const index = new Map(store.sessions.map((s, i) => [s.id, i]));
+      localStorage.setItem(KEY, JSON.stringify({
+        sessions: store.sessions.map((s) => ({ profile: s.profile, name: s.name })),
+        layout: encode(store.layout, index),
+      }));
+    } catch {
+      // Storage is full or unavailable; nothing is restored next time.
+    }
+  }
+
+  // Restores the sessions and the pane layout of the last run. The terminals themselves
+  // start again, so a fresh shell prompt is expected.
+  async function restore() {
+    let data;
+    try {
+      data = JSON.parse(localStorage.getItem(KEY) || 'null');
+    } catch {
+      return;
+    }
+    if (!data || !Array.isArray(data.sessions) || !data.sessions.length) return;
+    // Only restore profiles we can actually start: built-in names, or a user-defined command.
+    const BUILT_IN = new Set(['claude', 'powershell', 'cmd', 'wsl']);
+    const good = data.sessions.filter((item) => {
+      if (!item) return false;
+      if (typeof item.profile === 'string') return BUILT_IN.has(item.profile);
+      return item.profile && typeof item.profile === 'object' && typeof item.profile.command === 'string'
+        && item.profile.command.length <= 300;
+    });
+    if (!good.length) return;
+
+    busy = true;
+    try {
+      const ids = [];
+      for (const item of good) {
+        const s = await N.sessions.create(item.profile, typeof item.name === 'string' ? item.name : undefined);
+        if (s) ids.push(s.id);
+      }
+      if (!ids.length) return;
+
+      const known = new Set(ids);
+      const tree = decode(data.layout, ids);
+      (function fix(node) {
+        if (!node) return;
+        if (node.type === 'leaf') {
+          if (node.id && !known.has(node.id)) node.id = null;
+          return;
+        }
+        fix(node.a);
+        fix(node.b);
+      })(tree);
+
+      store.layout = tree;
+      store.active = store.sessions[store.sessions.length - 1] || null;
+      store.view = 'term';
+    } finally {
+      busy = false;
+    }
+    N.view.render();
+    save();
+  }
+
+  window.addEventListener('beforeunload', save);
+
+  N.persistence = { save, restore };
+})();

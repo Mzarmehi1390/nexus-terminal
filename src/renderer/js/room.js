@@ -63,6 +63,9 @@
 
     const head = h('div', 'card-head');
     head.append(check, dot, name, stateEl, stop, expand, close);
+    if (s.cwd) {
+      head.insertBefore(iconButton('Δ', 'Show changes against the last commit', () => N.diff.open(s)), close);
+    }
 
     const body = h('div', 'card-body');
     body.append(s.pane);

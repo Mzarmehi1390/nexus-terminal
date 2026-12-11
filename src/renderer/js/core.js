@@ -54,6 +54,8 @@
       active: null,
       view: 'term', // 'term' or 'room'
       focused: null, // the one agent shown full size in the room
+      // Split panes: a leaf shows one session, a node splits either children.
+      layout: { type: 'leaf', id: null },
     },
   };
 })();

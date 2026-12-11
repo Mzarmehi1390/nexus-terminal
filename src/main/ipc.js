@@ -4,6 +4,7 @@ const { ipcMain, clipboard } = require('electron');
 const sessions = require('./sessions');
 const system = require('./system');
 const git = require('./git');
+const files = require('./files');
 
 // The only channels the interface can use. Anything malformed is ignored, never passed on.
 function register() {
@@ -31,6 +32,12 @@ function register() {
     if (!isText(cwd)) throw new Error('Invalid folder');
     return git.changes(cwd);
   });
+  ipcMain.handle('git:diff', (_e, cwd) => {
+    if (!isText(cwd)) throw new Error('Invalid folder');
+    return git.diff(cwd);
+  });
+  ipcMain.handle('file:read', (_e, p) => files.readFile(p));
+  ipcMain.handle('file:write', (_e, p, text) => files.writeFile(p, text));
 
   ipcMain.handle('sys:status', () => system.snapshot(sessions.count()));
   ipcMain.handle('clip:read', () => clipboard.readText());

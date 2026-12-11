@@ -18,6 +18,12 @@ jobs:
       - name: Install dependencies
         run: npm install
 
+      # Parse-check every JS file in src/ (node --check works on Windows too).
+      - name: Check syntax
+        shell: pwsh
+        run: |
+          Get-ChildItem -Recurse -Filter '*.js' src | ForEach-Object { node --check $_.FullName }
+
       # node-pty 1.1 ships prebuilt binaries built with Node-API, so nothing compiles here.
       # Fail early and clearly when the Windows x64 prebuild is missing from the package.
       - name: Check the prebuilt terminal module

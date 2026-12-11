@@ -48,4 +48,9 @@ async function changes(cwd) {
   return parts.join(' · ');
 }
 
-module.exports = { createWorktree, changes };
+// The full patch of a worktree against its last commit, for the changes dialog.
+async function diff(cwd) {
+  return git(cwd, ['diff', 'HEAD']);
+}
+
+module.exports = { createWorktree, changes, diff };

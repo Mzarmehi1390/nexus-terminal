@@ -15,4 +15,7 @@ contextBridge.exposeInMainWorld('nexus', {
   writeClipboard: (text) => ipcRenderer.invoke('clip:write', text),
   worktree: (repo, name) => ipcRenderer.invoke('git:worktree', repo, name),
   changes: (cwd) => ipcRenderer.invoke('git:changes', cwd),
+  diff: (cwd) => ipcRenderer.invoke('git:diff', cwd),
+  readFile: (p) => ipcRenderer.invoke('file:read', p),
+  writeFile: (p, text) => ipcRenderer.invoke('file:write', p, text),
 });

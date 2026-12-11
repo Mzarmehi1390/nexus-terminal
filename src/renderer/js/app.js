@@ -26,6 +26,9 @@
 
   $('#go-room').addEventListener('click', () => N.view.setView('room'));
 
+  // Restore the previous layout after one render, then keep writing it on every change.
   N.view.render();
   setInterval(() => N.agents.tick(), 1000);
+  // Restoration runs from the stored module so the busy flag never collides with the first save.
+  if (N.persistence && N.persistence.restore) N.persistence.restore();
 })();

@@ -14,7 +14,8 @@ Main process (`src/main/`):
 - `sessions.js`: terminal processes (node-pty)
 - `profiles.js`: the program each session starts
 - `system.js`: CPU, memory and uptime
-- `git.js`: worktrees for agents and their changes
+- `git.js`: worktrees for agents, their changes and the full patch
+- `files.js`: the editor's read and write (plain text, up to 2 MB)
 - `preload.js`: the only bridge between the interface and the system
 
 Interface (`src/renderer/`): `index.html` and `styles.css`, plus `js/`:
@@ -28,6 +29,11 @@ Interface (`src/renderer/`): `index.html` and `styles.css`, plus `js/`:
 - `browser.js`: built-in browser
 - `status.js`: system status
 - `worktrees.js`: new worktree agents and refreshing their changes
+- `search.js`: Ctrl+Shift+F search inside the terminal scrollback
+- `ssh.js`: saved SSH connections, started through the Windows OpenSSH client
+- `diff.js`: a worktree agent's full patch
+- `editor.js`: a plain-text file editor
+- `persistence.js`: restores the session list and pane layout on the next start
 - `app.js`: wiring and start
 
 ## Features
@@ -51,6 +57,10 @@ Interface (`src/renderer/`): `index.html` and `styles.css`, plus `js/`:
 - Desktop notifications when an agent needs input or ends while the window is in the background.
 - Persian and other right-to-left text: prompt fields follow the direction of the text,
   the console runs in UTF-8 (code page 65001), and the Persian keyboard works in the prompt field.
+- Split panes: each pane header has split-right and split-down buttons, or Ctrl+Shift+ArrowRight / Ctrl+Shift+ArrowDown. Dividers drag to resize; the layout is restored on the next start.
+- Find in terminal: Ctrl+Shift+F searches the whole scrollback of the active terminal, with a match counter.
+- SSH: "+ Add SSH" saves a connection (host, user, port, key). Starting one runs the Windows OpenSSH client in a tab. Credentials stay in your key file or ssh-agent; none are stored.
+- Editor: "Editor" opens a plain-text file (up to 2 MB) for reading and saving.
 - Built-in browser: side panel with its own persistent session
 - System status: host, CPU, memory and uptime
 
@@ -85,6 +95,8 @@ portable exe, the installer and the `win-unpacked` folder as one artifact of the
 - Ctrl+Tab / Ctrl+Shift+Tab: next / previous session
 - Ctrl+Shift+A: show or hide the Agent Room
 - Ctrl+Shift+B: show or hide the browser
+- Ctrl+Shift+F: find in the active terminal
+- Ctrl+Shift+ArrowRight / ArrowDown: split the active pane right / down
 - Ctrl+Shift+C or Ctrl+C with a selection: copy
 - Ctrl+V: paste
 
@@ -92,3 +104,5 @@ portable exe, the installer and the `win-unpacked` folder as one artifact of the
 
 - Sessions run as your Windows user with full access to your files, the same as a terminal you open yourself.
 - Some sites refuse to load in the built-in browser; use a normal browser for those.
+- Right-to-left text inside the terminal is limited by xterm.js: Persian text in the prompt field is correct, but terminal output is a character grid. A fix needs a plugin or a fork of the terminal renderer.
+- Session restore starts fresh shells, not the old running processes. Worktree agents are re-created in the same folder, but their command has to be started again.

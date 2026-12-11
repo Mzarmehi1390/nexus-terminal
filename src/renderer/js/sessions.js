@@ -20,7 +20,8 @@
   }
 
   // spec is a built-in profile name, or { name, command } for a CLI the user added.
-  async function create(spec) {
+  // name keeps a session's name when the layout is restored; it is optional otherwise.
+  async function create(spec, name) {
     const n = ++seq;
     const base = typeof spec === 'string' ? config.LABEL[spec] : spec.name;
     const pane = h('div', 'pane');
@@ -33,15 +34,24 @@
     });
     const fitAddon = new FitAddon.FitAddon();
     term.loadAddon(fitAddon);
+    const searchAddon = new SearchAddon.SearchAddon();
+    term.loadAddon(searchAddon);
+    searchAddon.onDidChangeResults((r) => {
+      // The counter belongs to whichever session the find bar was opened for.
+      if (N.find && N.find.current() && N.find.current().id === s.id) {
+        $('#find-count').textContent = r.resultCount > 0 ? `${r.resultIndex + 1}/${r.resultCount}` : 'No matches';
+      }
+    });
 
     const s = {
       id: Date.now().toString(36) + Math.random().toString(36).slice(2),
-      name: `${base} ${n}`,
+      name: name || `${base} ${n}`,
       profile: spec,
       cwd: typeof spec === 'object' ? spec.cwd || null : null,
       diff: '',
       term,
       fit: fitAddon,
+      search: searchAddon,
       pane,
       lastOutput: 0,
       exited: false,
@@ -57,8 +67,23 @@
     store.sessions.push(s);
     store.active = s;
     store.view = 'term';
+    // Put the new terminal where the active leaf was, or at the root when there was none.
+    let placed = false;
+    (function place(candidate) {
+      if (placed) return;
+      if (candidate.type === 'leaf') {
+        if (!candidate.id || !store.sessions.some((x) => x.id === candidate.id && x !== s)) {
+          candidate.id = s.id;
+          placed = true;
+        }
+      } else {
+        place(candidate.a);
+        place(candidate.b);
+      }
+    })(store.layout);
     N.view.addTab(s);
     N.view.render();
+    if (N.persistence) N.persistence.save();
 
     term.open(pane);
     term.attachCustomKeyEventHandler((e) => N.keys.terminalKey(s, e));
@@ -73,18 +98,40 @@
       term.write(`\r\n\x1b[31m${err.message}\x1b[0m\r\n`);
     }
     N.agents.tick();
+    return s;
   }
 
   function close(s) {
+    if (N.find && N.find.current() === s) N.find.close();
     N.bridge.kill(s.id);
     s.resizeObserver.disconnect();
     s.term.dispose();
     s.pane.remove();
     s.tab.remove();
     store.sessions.splice(store.sessions.indexOf(s), 1);
+    // Remove its leaf from the split tree; a node with one child collapses to that child.
+    function drop(node, parent, side) {
+      if (node.type === 'leaf') {
+        if (node.id !== s.id) return;
+        if (!parent) node.id = null;
+        else parent[side] = { type: 'leaf', id: null };
+        return;
+      }
+      drop(node.a, node, 'a');
+      drop(node.b, node, 'b');
+      if (!node.a || !node.b) {
+        const child = node.a || node.b;
+        if (child) {
+          if (!parent) store.layout = child;
+          else parent[side] = child;
+        }
+      }
+    }
+    drop(store.layout, null, null);
     if (store.active === s) store.active = store.sessions[store.sessions.length - 1] || null;
     if (store.focused === s) store.focused = null;
     N.view.render();
+    if (N.persistence) N.persistence.save();
   }
 
   function select(s) {
