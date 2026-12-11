@@ -4,6 +4,8 @@ A Windows terminal for AI coding agents. It is an Electron app: real terminals
 (node-pty) for any AI CLI, with split panes, an Agent Room, a built-in browser, an
 input bar for Persian and English prompts, and system status in one window.
 
+Version 1.0.0 — see [CHANGELOG.md](CHANGELOG.md) for what shipped.
+
 ## Layout
 
 Main process (`src/main/`):
@@ -143,7 +145,7 @@ Every push to `main` is checked on GitHub against this list:
 Running `npm run build` writes three outputs to `dist/`:
 
 - `NexusTerminal.exe`: a portable single file. Put it anywhere and run it, no install.
-- `Nexus Terminal Setup 0.1.0.exe`: an installer with a Start menu entry and an uninstaller.
+- `Nexus Terminal Setup 1.0.0.exe`: an installer with a Start menu entry and an uninstaller.
 - `win-unpacked/`: the app as a folder with `Nexus Terminal.exe` inside. Add this folder to the Windows PATH if you want to start it from any terminal.
 
 In GitHub, the workflow `Build Windows` runs on every push to `main` and uploads the

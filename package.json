@@ -1,6 +1,6 @@
 {
   "name": "nexus-terminal",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Nexus Terminal: a Windows terminal for AI coding agents such as Claude Code, with an agent room, built-in browser and system status",
   "private": true,
   "main": "src/main/main.js",
