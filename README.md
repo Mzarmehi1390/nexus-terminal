@@ -14,6 +14,7 @@ Main process (`src/main/`):
 - `sessions.js`: terminal processes (node-pty)
 - `profiles.js`: the program each session starts
 - `system.js`: CPU, memory and uptime
+- `hooks.js`: Claude Code status hooks: a settings file per session and the state files they write
 - `git.js`: worktrees for agents, their changes and the full patch
 - `files.js`: the editor's read and write (plain text, up to 2 MB)
 - `preload.js`: the only bridge between the interface and the system
@@ -28,6 +29,7 @@ Interface (`src/renderer/`): `index.html` and `styles.css`, plus `js/`:
 - `room.js`: Agent Room cards and broadcast
 - `browser.js`: built-in browser
 - `status.js`: system status
+- `agents.js`: runs the status tick and the hook poll
 - `worktrees.js`: new worktree agents and refreshing their changes
 - `search.js`: Ctrl+Shift+F search inside the terminal scrollback
 - `ssh.js`: saved SSH connections, started through the Windows OpenSSH client
@@ -47,9 +49,13 @@ Interface (`src/renderer/`): `index.html` and `styles.css`, plus `js/`:
   Worktrees stay on disk after an agent closes; remove them with `git worktree remove`.
 - Agent Room: every session as a card with its live terminal, a status and a footer
   (prompts sent, time of last output):
-  - Working: output in the last few seconds
-  - Needs input: a permission or yes/no prompt is waiting for an answer (highlighted in amber)
-  - Idle, Exited
+  - Working, Needs input, Idle, Exited
+- Exact status for Claude Code: sessions run claude --settings with a generated settings file
+  whose hooks write the real state (UserPromptSubmit and tool events are "Working", Stop is
+  "Idle", Notification and PermissionRequest are "Needs input", SessionEnd is "Exited"). The
+  user's own settings are untouched; node only needs to be on PATH for the hook to run.
+  "Agent status: hooks" in the sidebar turns this off, and the status then comes from the
+  last lines of the terminal, as it does for every other CLI.
 - Room header: counts per status, Select all, Stop selected (sends Ctrl+C to checked agents)
 - Broadcast bar: one prompt to every checked agent. Enter sends, Shift+Enter adds a line,
   Up recalls earlier prompts. Multi-line prompts are sent as a paste.

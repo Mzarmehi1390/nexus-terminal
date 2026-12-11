@@ -44,8 +44,23 @@
       WORKING_MS: 2500,
       HISTORY_KEY: 'nexus.history',
       HISTORY_MAX: 50,
+      HOOKS_KEY: 'nexus.hooksOff',
       // Last lines of a terminal that show an agent waiting for an answer, such as a permission prompt.
       NEEDS_INPUT: /do you want|\(y\/n\)|\[y\/n\]|press enter|allow once|allow always|\?\s*$/i,
+
+      // Whether a session runs Claude Code (or a command starting with "claude").
+      isClaude: (spec) => spec === 'claude'
+        || (spec && typeof spec === 'object' && typeof spec.command === 'string'
+            && /^\s*claude(\s|$)/.test(spec.command)),
+
+      // Whether the Claude Code status hooks are turned off in the interface.
+      hooksOff: () => {
+        try {
+          return localStorage.getItem('nexus.hooksOff') === '1';
+        } catch {
+          return false;
+        }
+      },
     },
 
     // What is open and what is shown. Modules read and change it directly.

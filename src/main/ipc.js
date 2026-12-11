@@ -4,15 +4,16 @@ const { ipcMain, clipboard } = require('electron');
 const sessions = require('./sessions');
 const system = require('./system');
 const git = require('./git');
+const hooks = require('./hooks');
 const files = require('./files');
 
 // The only channels the interface can use. Anything malformed is ignored, never passed on.
 function register() {
   const isText = (v) => typeof v === 'string';
 
-  ipcMain.handle('pty:create', (event, id, spec, cols, rows) => {
+  ipcMain.handle('pty:create', (event, id, spec, cols, rows, options) => {
     if (!isText(id)) throw new Error('Invalid session request');
-    sessions.create(event.sender, id, spec, cols, rows);
+    sessions.create(event.sender, id, spec, cols, rows, options);
   });
 
   ipcMain.on('pty:write', (_e, id, data) => {
@@ -38,6 +39,10 @@ function register() {
   });
   ipcMain.handle('file:read', (_e, p) => files.readFile(p));
   ipcMain.handle('file:write', (_e, p, text) => files.writeFile(p, text));
+  ipcMain.handle('hooks:read', (_e, id) => {
+    if (!isText(id)) throw new Error('Invalid session');
+    return hooks.read(id);
+  });
 
   ipcMain.handle('sys:status', () => system.snapshot(sessions.count()));
   ipcMain.handle('clip:read', () => clipboard.readText());

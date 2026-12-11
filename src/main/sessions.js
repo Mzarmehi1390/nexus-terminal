@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const pty = require('node-pty');
 const { resolve } = require('./profiles');
+const hooks = require('./hooks');
 
 const ptys = new Map(); // session id -> node-pty process
 
@@ -16,24 +17,39 @@ function workingFolder(spec) {
 }
 
 // Starts a terminal process for a session and streams its output to the window that asked.
-function create(sender, id, spec, cols, rows) {
+// options.hooks === false turns the Claude Code status hooks off; they are on by default.
+function create(sender, id, spec, cols, rows, options) {
   if (ptys.has(id)) throw new Error(`Session already running: ${id}`);
 
   const profile = resolve(spec);
-  const proc = pty.spawn(profile.file, profile.args, {
+  const args = [...profile.args];
+  const env = { ...process.env };
+
+  // Claude Code sessions get a settings file with status hooks: claude --settings adds them
+  // without changing the user's own settings, and the state file comes through the environment.
+  const prepared = options?.hooks === false ? null : hooks.prepare(id, spec);
+  if (prepared) {
+    env.NEXUS_HOOK_FILE = prepared.state;
+    const quoted = '"' + prepared.settings + '"';
+    args[args.length - 1] += ` --settings ${quoted}`;
+  }
+
+  const proc = pty.spawn(profile.file, args, {
     name: 'xterm-256color',
     cols: clamp(cols, 2, 500),
     rows: clamp(rows, 2, 200),
     cwd: workingFolder(spec),
-    env: process.env,
+    env,
   });
   ptys.set(id, proc);
 
   proc.onData((data) => {
     if (!sender.isDestroyed()) sender.send('pty:data', id, data);
   });
+
   proc.onExit(({ exitCode }) => {
     if (ptys.get(id) === proc) ptys.delete(id);
+    hooks.clear(id);
     if (!sender.isDestroyed()) sender.send('pty:exit', id, exitCode);
   });
 }
@@ -58,6 +74,7 @@ function kill(id) {
   const proc = ptys.get(id);
   if (!proc) return;
   ptys.delete(id);
+  hooks.clear(id);
   try {
     proc.kill();
   } catch {

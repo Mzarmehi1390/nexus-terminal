@@ -4,7 +4,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 // The only bridge between the interface and the system: terminals, status and clipboard.
 contextBridge.exposeInMainWorld('nexus', {
-  create: (id, profile, cols, rows) => ipcRenderer.invoke('pty:create', id, profile, cols, rows),
+  create: (id, profile, cols, rows, options) => ipcRenderer.invoke('pty:create', id, profile, cols, rows, options),
   write: (id, data) => ipcRenderer.send('pty:write', id, data),
   resize: (id, cols, rows) => ipcRenderer.send('pty:resize', id, cols, rows),
   kill: (id) => ipcRenderer.send('pty:kill', id),
@@ -16,6 +16,7 @@ contextBridge.exposeInMainWorld('nexus', {
   worktree: (repo, name) => ipcRenderer.invoke('git:worktree', repo, name),
   changes: (cwd) => ipcRenderer.invoke('git:changes', cwd),
   diff: (cwd) => ipcRenderer.invoke('git:diff', cwd),
+  hookState: (id) => ipcRenderer.invoke('hooks:read', id),
   readFile: (p) => ipcRenderer.invoke('file:read', p),
   writeFile: (p, text) => ipcRenderer.invoke('file:write', p, text),
 });

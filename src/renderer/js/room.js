@@ -54,6 +54,7 @@
     name.title = expanded ? 'Back to all agents' : 'Expand';
     name.addEventListener('click', () => focus(s));
     const stateEl = h('span', 'state');
+    stateEl.title = s.exact ? 'Reported by Claude Code hooks' : 'Guessed from the terminal text';
 
     const stop = iconButton('■', 'Stop (Ctrl+C)', () => {
       if (!s.exited) N.bridge.write(s.id, '\x03');

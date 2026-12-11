@@ -26,6 +26,25 @@
 
   $('#go-room').addEventListener('click', () => N.view.setView('room'));
 
+  // The toggle decides whether Claude Code hook events or the text guess decide an agent's status.
+  const hooksBtn = $('#go-hooks');
+  const paintHooks = () => {
+    const off = N.config.hooksOff();
+    hooksBtn.textContent = off ? 'Agent status: text' : 'Agent status: hooks';
+    hooksBtn.title = off
+      ? 'Status comes from guessing the terminal text. Click to use Claude Code hooks instead.'
+      : 'Status comes from Claude Code hooks (exact). Click to guess from the terminal text instead.';
+  };
+  hooksBtn.addEventListener('click', () => {
+    try {
+      localStorage.setItem(N.config.HOOKS_KEY, N.config.hooksOff() ? '0' : '1');
+    } catch {
+      // Storage is unavailable; the choice lasts until the app closes.
+    }
+    paintHooks();
+  });
+  paintHooks();
+
   // Restore the previous layout after one render, then keep writing it on every change.
   N.view.render();
   setInterval(() => N.agents.tick(), 1000);

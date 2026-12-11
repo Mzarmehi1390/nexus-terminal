@@ -21,7 +21,7 @@
 
   // spec is a built-in profile name, or { name, command } for a CLI the user added.
   // name keeps a session's name when the layout is restored; it is optional otherwise.
-  async function create(spec, name) {
+  async function create(spec, name, options) {
     const n = ++seq;
     const base = typeof spec === 'string' ? config.LABEL[spec] : spec.name;
     const pane = h('div', 'pane');
@@ -58,6 +58,8 @@
       checked: true,
       sent: 0,
       prev: 'idle',
+      exact: null, // the state a Claude Code hook reported, when hooks are on
+      exactAt: 0,
       tab: null,
       tabDot: null,
       card: null,
@@ -92,7 +94,7 @@
     s.resizeObserver.observe(pane);
 
     try {
-      await N.bridge.create(s.id, spec, term.cols, term.rows);
+      await N.bridge.create(s.id, spec, term.cols, term.rows, options);
     } catch (err) {
       s.exited = true;
       term.write(`\r\n\x1b[31m${err.message}\x1b[0m\r\n`);

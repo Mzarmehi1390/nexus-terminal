@@ -18,8 +18,28 @@
   // Working: output in the last few seconds. Needs input: a prompt is waiting for an answer.
   function state(s) {
     if (s.exited) return 'exited';
+    // A hook event is exact: it wins over the text guess whenever there is a fresh one.
+    if (s.exact && Date.now() - s.exactAt < 30000) return s.exact;
     if (Date.now() - s.lastOutput < config.WORKING_MS) return 'working';
     return config.NEEDS_INPUT.test(tail(s)) ? 'input' : 'idle';
+  }
+
+  // Reads the state files of the Claude Code sessions. Hooks write the state, so this is
+  // exact; sessions without hooks keep the text guess.
+  async function pollHooks() {
+    if (config.hooksOff()) return;
+    for (const s of store.sessions) {
+      if (s.exited || !config.isClaude(s.profile)) continue;
+      try {
+        const st = await N.bridge.hookState(s.id);
+        if (st) {
+          s.exact = st;
+          s.exactAt = Date.now();
+        }
+      } catch {
+        // The bridge is gone; the text guess stays in charge.
+      }
+    }
   }
 
   // A desktop notification when an agent needs you or ends, while the window is in the background.
@@ -35,7 +55,8 @@
   }
 
   // Runs every second: refreshes each agent's state and the labels that show it.
-  function tick() {
+  async function tick() {
+    await pollHooks();
     for (const s of store.sessions) {
       const st = state(s);
       if (st !== s.prev) {
