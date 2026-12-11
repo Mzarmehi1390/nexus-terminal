@@ -57,10 +57,10 @@ const SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" vi
     </filter>
   </defs>
 
-  <!-- the board and its neon border -->
-  <rect x="10" y="10" width="236" height="236" rx="54" fill="url(#board)"/>
-  <rect x="12" y="12" width="232" height="232" rx="52" fill="none" stroke="url(#edge)" stroke-width="9" opacity="0.45" filter="url(#glow)"/>
-  <rect x="12" y="12" width="232" height="232" rx="52" fill="none" stroke="url(#edge)" stroke-width="3.5"/>
+  <!-- the board and its neon border, filling the frame -->
+  <rect x="5" y="5" width="246" height="246" rx="58" fill="url(#board)"/>
+  <rect x="7" y="7" width="242" height="242" rx="56" fill="none" stroke="url(#edge)" stroke-width="9" opacity="0.45" filter="url(#glow)"/>
+  <rect x="7" y="7" width="242" height="242" rx="56" fill="none" stroke="url(#edge)" stroke-width="3.5"/>
 
   <!-- the wide circle behind the mark -->
   <circle cx="128" cy="130" r="96" fill="none" stroke="url(#edge)" stroke-width="2.5" opacity="0.55" filter="url(#glow2)"/>
@@ -90,29 +90,51 @@ async function main() {
   fs.mkdirSync(OUT, { recursive: true });
 
   // The icon: the user's artwork when it exists, otherwise the vector drawing.
+  // The artwork is zoomed in first (7% cut from every edge), because the source has
+  // wide dark margins that made the tile look small in the taskbar.
   let iconPng;
   if (fs.existsSync(SOURCE)) {
-    iconPng = await sharp(SOURCE).resize(256, 256, { fit: 'cover' }).png().toBuffer();
-    console.log('Using assets/icon.png as the app icon.');
+    const meta = await sharp(SOURCE).metadata();
+    const cut = Math.round(Math.min(meta.width, meta.height) * 0.07);
+    iconPng = await sharp(SOURCE)
+      .extract({ left: cut, top: cut, width: meta.width - 2 * cut, height: meta.height - 2 * cut })
+      .resize(256, 256, { fit: 'cover' })
+      .png()
+      .toBuffer();
+    console.log('Using assets/icon.png as the app icon, zoomed to fill the frame.');
   } else {
     iconPng = await sharp(Buffer.from(SVG)).resize(256, 256).png().toBuffer();
     console.log('Using the drawn icon. Put your artwork at assets/icon.png to replace it.');
   }
   fs.writeFileSync(path.join(OUT, 'icon.png'), iconPng);
 
-  // One directory entry holding the 256x256 PNG, which Windows Vista and later accept.
+  // A multi-size ICO: Windows picks the exact size for the taskbar, desktop, title bar
+  // and file lists, so small sizes stay crisp instead of being scaled down from 256.
+  const SIZES = [256, 128, 64, 48, 32, 16];
+  const pngs = [];
+  for (const size of SIZES) {
+    pngs.push(await sharp(iconPng).resize(size, size).png().toBuffer());
+  }
+
+  const entries = pngs.length;
   const head = Buffer.alloc(6);
   head.writeUInt16LE(0, 0); // reserved
   head.writeUInt16LE(1, 2); // type: icon
-  head.writeUInt16LE(1, 4); // one image
-  const entry = Buffer.alloc(16);
-  entry[0] = 0; // width 256
-  entry[1] = 0; // height 256
-  entry[4] = 1; // planes
-  entry[6] = 32; // bits per pixel
-  entry.writeUInt32LE(iconPng.length, 8);
-  entry.writeUInt32LE(22, 12); // data starts after the header and the entry
-  fs.writeFileSync(path.join(OUT, 'icon.ico'), Buffer.concat([head, entry, iconPng]));
+  head.writeUInt16LE(entries, 4); // image count
+  const dir = Buffer.alloc(16 * entries);
+  let offset = 6 + 16 * entries;
+  for (let i = 0; i < entries; i++) {
+    const size = SIZES[i];
+    const e = i * 16;
+    dir[e] = size === 256 ? 0 : size; // 0 means 256
+    dir[e + 1] = size === 256 ? 0 : size;
+    dir[e + 4] = 1; // planes
+    dir[e + 6] = 32; // bits per pixel
+    dir.writeUInt32LE(pngs[i].length, e + 8);
+    dir.writeUInt32LE(offset, e + 12);
+    offset += pngs[i].length;
+  }
+  fs.writeFileSync(path.join(OUT, 'icon.ico'), Buffer.concat([head, dir, ...pngs]));
 
   // The NSIS installer sidebar: 164x314, the size MUI2 expects. The artwork sits on a
   // dark gradient between the two brand colours.
