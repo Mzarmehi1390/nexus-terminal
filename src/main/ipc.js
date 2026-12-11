@@ -7,6 +7,7 @@ const git = require('./git');
 const hooks = require('./hooks');
 const files = require('./files');
 const detect = require('./detect');
+const { applyOverlay: windowOverlay } = require('./window');
 
 // The only channels the interface can use. Anything malformed is ignored, never passed on.
 function register() {
@@ -48,6 +49,9 @@ function register() {
 
   ipcMain.handle('sys:status', () => system.snapshot(sessions.count()));
   ipcMain.handle('theme:isDark', () => nativeTheme.shouldUseDarkColors);
+  ipcMain.on('win:overlay', (_e, dark) => {
+    if (typeof dark === 'boolean') windowOverlay(dark);
+  });
   ipcMain.handle('clip:read', () => clipboard.readText());
   ipcMain.handle('clip:write', (_e, text) => clipboard.writeText(String(text)));
 }

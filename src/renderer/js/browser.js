@@ -15,18 +15,9 @@
   const reload = $('#br-reload');
   const toggleBtn = $('#toggle-browser');
 
-  // The home page the app serves itself: a search box with quick links.
+  // The home page the app serves itself: a search box with quick links. It is always
+  // the first page when the browser opens.
   const HOME = 'nexus://home';
-  const KEY = 'nexus.browser.url';
-
-  function remember() {
-    try {
-      const u = web.getURL();
-      if (u && u !== 'about:blank') localStorage.setItem(KEY, u);
-    } catch {
-      // Storage is unavailable; the page is not remembered.
-    }
-  }
 
   // The address bar shows nothing on the home page.
   function paintUrl() {
@@ -68,15 +59,8 @@
     panel.hidden = !panel.hidden;
     toggleBtn.classList.toggle('active', !panel.hidden);
     if (!panel.hidden) {
-      if (!web.getURL() || web.getURL() === 'about:blank') {
-        let saved = '';
-        try {
-          saved = localStorage.getItem(KEY) || '';
-        } catch {
-          // Storage is unavailable; the home page opens.
-        }
-        web.src = target(saved) || HOME;
-      }
+      const u = web.getURL();
+      if (!u || u === 'about:blank') web.src = HOME;
       url.focus();
     }
   }
@@ -108,7 +92,6 @@
       loading(true);
       paintUrl();
       hidButtons();
-      remember();
     }));
 
   ['did-stop-loading'].forEach((ev) =>

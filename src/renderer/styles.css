@@ -1580,6 +1580,27 @@ body[data-composer="off"] #composer {
   background: var(--accent-soft);
 }
 
+/* With a modal dialog open, the title-bar drag regions must not swallow its clicks. */
+body[data-modal] #topbar,
+body[data-modal] .brand-row {
+  -webkit-app-region: no-drag;
+}
+
+/* Panes and room cards arrive with a soft ease, so splits feel alive, not abrupt. */
+@media (prefers-reduced-motion: no-preference) {
+  .leaf,
+  .card {
+    animation: pane-in var(--dur) var(--ease-out);
+  }
+
+  @keyframes pane-in {
+    from {
+      opacity: 0;
+      transform: scale(0.992);
+    }
+  }
+}
+
 /* Font Awesome icons fill their buttons evenly. */
 button.icon i {
   display: block;

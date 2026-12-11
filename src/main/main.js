@@ -2,7 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { app, BrowserWindow, Menu, protocol, shell } = require('electron');
+const { app, BrowserWindow, Menu, protocol, session, shell } = require('electron');
 const ipc = require('./ipc');
 const sessions = require('./sessions');
 const { createWindow } = require('./window');
@@ -31,11 +31,14 @@ if (!app.requestSingleInstanceLock()) {
     // No default menu: its Ctrl+W (close window) and Ctrl+R (reload) would clash with the terminal.
     Menu.setApplicationMenu(null);
 
-    // nexus://home and any other nexus:// address serve the browser's home page.
+    // nexus://home serves the browser's home page. The handler must be registered on the
+    // browser's own session too — the webview runs in the persist:nexus partition.
     const home = path.join(__dirname, '..', 'renderer', 'home.html');
-    protocol.handle('nexus', () => new Response(fs.readFileSync(home), {
+    const serveHome = (prot) => prot.handle('nexus', () => new Response(fs.readFileSync(home), {
       headers: { 'content-type': 'text/html; charset=utf-8' },
     }));
+    serveHome(protocol);
+    serveHome(session.fromPartition('persist:nexus').protocol);
 
     // Links opened from the terminal or the built-in browser go to the default browser.
     app.on('web-contents-created', (_e, contents) => {

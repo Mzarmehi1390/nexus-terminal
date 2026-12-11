@@ -96,10 +96,11 @@ Interface (`src/renderer/`): `index.html` and `styles.css`, plus `js/`:
   Windows dark or light setting, or Dark and Light can be forced. Terminal colours are a
   tuned pair per theme, not a swap of the UI surfaces, and the window caption follows the
   Windows theme live.
-- Icons: the interface uses Font Awesome Free icons, and the app's own icon — a dark tile
-  with a neon purple-to-blue "N" and a terminal prompt inside — is drawn by
-  `scripts/make-icon.js` into `build/icon.png` and `build/icon.ico`. The same icon goes to
-  the portable exe, the installed app and `win-unpacked`, plus the taskbar and the window.
+- Icons: the interface uses Font Awesome Free icons. The app icon is `assets/icon.png` when
+  the artwork is there (any standard 8-bit RGB/RGBA PNG), otherwise a fallback drawn by
+  `scripts/make-icon.js`. Either way one `build/icon.ico` goes to the portable exe, the
+  installed app and `win-unpacked`, plus the taskbar and the window, and the same artwork
+  is drawn onto the NSIS installer's sidebar screens.
 - Session names stay dense: when "PowerShell 2" of two open sessions closes, the remaining
   one becomes "PowerShell 1"; names the user chose (worktree agents, SSH labels) are untouched.
 

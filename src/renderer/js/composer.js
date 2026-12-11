@@ -6,7 +6,6 @@
   const form = $('#composer');
   const input = $('#composer-input');
   const sendBtn = $('#composer-send');
-  const toggleBtn = $('#toggle-composer');
   const KEY = 'nexus.composer';
 
   let history = [];
@@ -14,11 +13,7 @@
 
   const visible = () => document.body.dataset.composer !== 'off';
 
-  function paintToggle() {
-    toggleBtn.classList.toggle('active', visible());
-    toggleBtn.title = visible() ? 'Hide the input bar' : 'Show the input bar';
-  }
-
+  // The switch lives in Settings alone.
   function setVisible(on) {
     document.body.dataset.composer = on ? 'on' : 'off';
     try {
@@ -26,7 +21,8 @@
     } catch {
       // Storage is unavailable; the choice lasts until the app closes.
     }
-    paintToggle();
+    if (N.settings) N.settings.paint();
+    if (N.view) N.view.render();
   }
 
   // The bar always names the session it sends to, so a prompt never lands somewhere unexpected.
@@ -79,8 +75,6 @@
       autosize();
     }
   });
-
-  toggleBtn.addEventListener('click', () => setVisible(!visible()));
 
   let stored = 'on';
   try {

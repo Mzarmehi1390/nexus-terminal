@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('nexus', {
   status: () => ipcRenderer.invoke('sys:status'),
   nativeTheme: () => ipcRenderer.invoke('theme:isDark'),
   onNativeTheme: (cb) => ipcRenderer.on('theme:native', (_e, dark) => cb(dark)),
+  setOverlay: (dark) => ipcRenderer.send('win:overlay', dark),
   readClipboard: () => ipcRenderer.invoke('clip:read'),
   writeClipboard: (text) => ipcRenderer.invoke('clip:write', text),
   worktree: (repo, name) => ipcRenderer.invoke('git:worktree', repo, name),

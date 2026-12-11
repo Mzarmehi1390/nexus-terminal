@@ -315,15 +315,7 @@
     s.rtlState = null;
   }
 
-  // The ⇆ button in the top bar and the checkbox in Settings share this state.
-  const btn = document.getElementById('toggle-rtl');
-  function paint() {
-    btn.classList.toggle('active', enabled());
-    btn.title = enabled()
-      ? 'Persian and Arabic are shaped and ordered in the terminal. Click to turn this off.'
-      : 'Terminals show Persian and Arabic raw. Click to shape and order them.';
-  }
-
+  // The switch lives in Settings alone. Nothing else reads this state.
   function setEnabled(on) {
     try {
       localStorage.setItem(KEY, on ? 'on' : 'off');
@@ -332,12 +324,8 @@
     }
     // Anything still buffered goes out as it came in.
     for (const s of N.store.sessions) flush(s);
-    paint();
     if (N.settings) N.settings.paint();
   }
-
-  btn.addEventListener('click', () => setEnabled(!enabled()));
-  paint();
 
   N.rtl = { write, flush, dispose, enabled, setEnabled };
 })();

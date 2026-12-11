@@ -1,12 +1,23 @@
 'use strict';
 
 const { BrowserWindow, nativeImage, nativeTheme, shell } = require('electron');
-const fs = require('node:fs');
 const path = require('node:path');
 
 // The window chrome follows the Windows theme, the same way the interface inside does.
 const LIGHT = { background: '#f4f5f8', symbol: '#1c1f26' };
 const DARK = { background: '#0b0c0f', symbol: '#e7e9ef' };
+
+// The caption buttons (minimize, maximize, close) follow the app's own theme, not only
+// the Windows one: the interface calls this whenever the user forces a theme.
+function applyOverlay(dark) {
+  const win = BrowserWindow.getAllWindows()[0];
+  if (!win || win.isDestroyed() || !win.setTitleBarOverlay) return;
+  try {
+    win.setTitleBarOverlay(dark ? DARK : LIGHT);
+  } catch {
+    // Overlay controls are unavailable on this platform.
+  }
+}
 
 // The app icon drawn by scripts/make-icon.js, shown on the window in development;
 // the packaged exe carries it in its own resources.
@@ -78,4 +89,4 @@ function createWindow() {
   return win;
 }
 
-module.exports = { createWindow };
+module.exports = { createWindow, applyOverlay };

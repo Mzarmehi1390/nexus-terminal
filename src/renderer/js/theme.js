@@ -83,6 +83,12 @@
     const mode = effective();
     document.documentElement.dataset.theme = mode;
     document.documentElement.style.colorScheme = mode;
+    // The caption buttons follow the app's own theme, forced or system.
+    try {
+      if (N.bridge.setOverlay) N.bridge.setOverlay(mode === 'dark');
+    } catch {
+      // The bridge is unavailable; the Windows theme decides.
+    }
     for (const s of N.store.sessions) {
       try {
         s.term.options.theme = TERM[mode];

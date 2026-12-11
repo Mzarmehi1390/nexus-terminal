@@ -26,6 +26,17 @@
     b.addEventListener('click', () => N.sessions.create(b.dataset.new));
   });
 
+  // The window's drag regions (title bar and brand row) swallow clicks even where a modal
+  // dialog covers them. While any dialog is open, mark the body so CSS releases the drag.
+  for (const d of document.querySelectorAll('dialog')) {
+    d.addEventListener('close', () => { delete document.body.dataset.modal; });
+  }
+  const showModal = HTMLDialogElement.prototype.showModal;
+  HTMLDialogElement.prototype.showModal = function () {
+    document.body.dataset.modal = 'on';
+    return showModal.apply(this, arguments);
+  };
+
   $('#go-room').addEventListener('click', () => N.view.setView('room'));
 
   // The sidebar: collapsible on a wide window, a drawer under 980px. The choice is remembered.
