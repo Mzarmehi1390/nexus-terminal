@@ -147,22 +147,29 @@
     }
     if (!hasR) return null;
 
-    // Paragraph direction: the first strong character decides.
-    let base = 'L';
+    // Paragraph direction. A terminal line reads left to right, so only a line that
+    // begins straight with a strong RTL character is laid out right to left. A line
+    // that starts with marks (the ❯ of a TUI prompt, say) keeps those marks on the
+    // left; only the Persian after them is reordered.
+    let firstStrong = null;
+    let firstStrongAt = 0;
     for (let i = 0; i < dir.length; i++) {
-      if (dir[i] !== 'N') { base = dir[i]; break; }
+      if (dir[i] !== 'N') { firstStrong = dir[i]; firstStrongAt = i; break; }
     }
+    const base = firstStrong === 'R' && firstStrongAt === 0 ? 'R' : 'L';
 
-    // Neutrals join the run before them, or the one after when there is no run yet.
+    // Marks between two strong characters take the side both agree on; everything
+    // else — the start of the line, the end of the line, a disagreement — stays
+    // left to right, the direction the terminal grid itself has.
     const eff = dir.slice();
-    let last = null;
+    let last = 'L'; // the start of the line behaves as LTR
     for (let i = 0; i < eff.length; i++) {
       if (eff[i] !== 'N') { last = eff[i]; continue; }
-      let next = null;
+      let next = 'L'; // the end of the line behaves as LTR
       for (let j = i + 1; j < eff.length; j++) {
         if (eff[j] !== 'N') { next = eff[j]; break; }
       }
-      eff[i] = last || next || base;
+      eff[i] = last === next ? last : 'L';
     }
 
     const runs = [];

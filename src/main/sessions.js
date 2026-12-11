@@ -30,8 +30,11 @@ function create(sender, id, spec, cols, rows, options) {
   const prepared = options?.hooks === false ? null : hooks.prepare(id, spec);
   if (prepared) {
     env.NEXUS_HOOK_FILE = prepared.state;
-    const quoted = '"' + prepared.settings + '"';
-    args[args.length - 1] += ` --settings ${quoted}`;
+    const flag = ` --settings "${prepared.settings}"`;
+    // A shell-wrapped command carries the flag inside its last argument; a program
+    // started directly gets the pair as its own arguments.
+    if (args.length) args[args.length - 1] += flag;
+    else args.push('--settings', `"${prepared.settings}"`);
   }
 
   const proc = pty.spawn(profile.file, args, {

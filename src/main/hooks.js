@@ -32,12 +32,19 @@ function command(state) {
 
 // Writes a settings file for one session, or returns null when the command is not Claude Code.
 // The file is passed to claude with --settings, so nothing in the user's own settings changes.
+// The command may be a bare name or a full path, quoted or not: the file name decides.
+function isClaude(spec) {
+  if (spec === 'claude') return true;
+  if (!spec || typeof spec !== 'object' || typeof spec.command !== 'string') return false;
+  const m = spec.command.trim().match(/^"([^"]+)"|^(\S+)/);
+  const token = m ? (m[1] || m[2]) : '';
+  const base = token.split(/[\\/]/).pop().replace(/\.(exe|cmd|bat|ps1)$/i, '');
+  return base.toLowerCase() === 'claude';
+}
+
 function prepare(id, spec) {
   if (!ID.test(id)) return null;
-  const isClaude = spec === 'claude'
-    || (spec && typeof spec === 'object' && typeof spec.command === 'string'
-        && /^\s*claude(\s|$)/.test(spec.command));
-  if (!isClaude) return null;
+  if (!isClaude(spec)) return null;
 
   const hooks = {};
   for (const [st, list] of Object.entries(EVENTS)) {

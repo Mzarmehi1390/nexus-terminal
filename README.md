@@ -46,6 +46,10 @@ Interface (`src/renderer/`): `index.html` and `styles.css`, plus `js/`:
 - Sessions: PowerShell, Command Prompt and WSL, plus every AI CLI found on PATH (Claude Code,
   Codex, Gemini CLI, Qwen Code, OpenCode, Crush, Aider, Goose, Amp, Copilot CLI, Cursor Agent)
   listed automatically under "AI agents". "+ Add CLI" runs anything else by command.
+  An AI agent starts through PowerShell, so .cmd and .ps1 shims and aliases resolve the
+  same way they do when you type the command yourself, and a CLI that is installed but
+  missing from the app's PATH is looked up in the folders installers use
+  (~/.local/bin and %APPDATA%\npm) and started by its full path.
 - Input bar: the field above the terminal accepts Persian and English as normal text and sends
   it into the active session as a UTF-8 paste, then Enter. This is the reliable way to type a
   Persian prompt into a terminal UI: the browser shapes the text, the terminal only forwards it.
@@ -76,8 +80,10 @@ Interface (`src/renderer/`): `index.html` and `styles.css`, plus `js/`:
   the console runs in UTF-8 (code page 65001), and the Persian keyboard works in the prompt field.
 - Persian and Arabic output is shaped and ordered: `rtl.js` rewrites the stream before it
   reaches the terminal, so Persian words come out joined and read right to left, mixed with
-  English lines that stay untouched. The ⇆ button in the top bar turns the fix off, for the
-  rare full-screen program that draws its own frames.
+  English lines that stay untouched. Marks that lead a line — the ❯ of a TUI prompt, a shell
+  prompt — keep their place on the left; only the Persian after them is reordered. The ⇆
+  button in the top bar turns the fix off, for the rare full-screen program that draws its
+  own frames.
 - Split panes: each pane header has split-right and split-down buttons, or Ctrl+Shift+ArrowRight / Ctrl+Shift+ArrowDown. Dividers drag to resize; the layout is restored on the next start.
 - Find in terminal: Ctrl+Shift+F searches the whole scrollback of the active terminal, with a match counter.
 - SSH: "+ Add SSH" saves a connection (host, user, port, key). Starting one runs the Windows OpenSSH client in a tab. Credentials stay in your key file or ssh-agent; none are stored.

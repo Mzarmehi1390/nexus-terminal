@@ -49,10 +49,16 @@
       // Last lines of a terminal that show an agent waiting for an answer, such as a permission prompt.
       NEEDS_INPUT: /do you want|\(y\/n\)|\[y\/n\]|press enter|allow once|allow always|\?\s*$/i,
 
-      // Whether a session runs Claude Code (or a command starting with "claude").
-      isClaude: (spec) => spec === 'claude'
-        || (spec && typeof spec === 'object' && typeof spec.command === 'string'
-            && /^\s*claude(\s|$)/.test(spec.command)),
+      // Whether a session runs Claude Code. The command may be a bare name or a full
+      // path, quoted or not: the file name decides.
+      isClaude: (spec) => {
+        if (spec === 'claude') return true;
+        if (!spec || typeof spec !== 'object' || typeof spec.command !== 'string') return false;
+        const m = spec.command.trim().match(/^"([^"]+)"|^(\S+)/);
+        const token = m ? (m[1] || m[2]) : '';
+        const base = token.split(/[\\/]/).pop().replace(/\.(exe|cmd|bat|ps1)$/i, '');
+        return base.toLowerCase() === 'claude';
+      },
 
       // Whether the Claude Code status hooks are turned off in the interface.
       hooksOff: () => {
