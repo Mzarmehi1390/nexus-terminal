@@ -1,5 +1,7 @@
 'use strict';
 
+const fs = require('node:fs');
+const path = require('node:path');
 const { ipcMain, clipboard, nativeTheme } = require('electron');
 const sessions = require('./sessions');
 const system = require('./system');
@@ -49,6 +51,12 @@ function register() {
 
   ipcMain.handle('sys:status', () => system.snapshot(sessions.count()));
   ipcMain.handle('theme:isDark', () => nativeTheme.shouldUseDarkColors);
+  // The browser's home page as a data URL: a custom protocol did not load inside the
+  // sandboxed webview, while a data URL always does. The source stays in home.html.
+  ipcMain.handle('browser:home', () => {
+    const html = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'home.html'), 'utf8');
+    return 'data:text/html;charset=utf-8,' + encodeURIComponent(html);
+  });
   ipcMain.on('win:overlay', (_e, dark) => {
     if (typeof dark === 'boolean') windowOverlay(dark);
   });

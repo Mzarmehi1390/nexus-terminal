@@ -21,6 +21,7 @@ contextBridge.exposeInMainWorld('nexus', {
   diff: (cwd) => ipcRenderer.invoke('git:diff', cwd),
   hookState: (id) => ipcRenderer.invoke('hooks:read', id),
   detectClis: () => ipcRenderer.invoke('clis:detect'),
+  homeUrl: () => ipcRenderer.invoke('browser:home'),
   readFile: (p) => ipcRenderer.invoke('file:read', p),
   writeFile: (p, text) => ipcRenderer.invoke('file:write', p, text),
 });

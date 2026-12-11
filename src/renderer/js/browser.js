@@ -15,14 +15,21 @@
   const reload = $('#br-reload');
   const toggleBtn = $('#toggle-browser');
 
-  // The home page the app serves itself: a search box with quick links. It is always
-  // the first page when the browser opens.
-  const HOME = 'nexus://home';
+  // The home page the app serves itself: a search box with quick links, handed over as a
+  // data URL so it always loads inside the webview. It is the first page when the browser opens.
+  let HOME = '';
+  N.bridge.homeUrl().then((u) => {
+    HOME = u;
+    const cur = web.getURL();
+    if (!panel.hidden && (!cur || cur === 'about:blank')) web.src = u;
+  }).catch(() => {
+    // Without the bridge answer the browser simply opens empty; typing still works.
+  });
 
   // The address bar shows nothing on the home page.
   function paintUrl() {
     const u = web.getURL();
-    url.value = u === HOME ? '' : u;
+    url.value = u === HOME || u.startsWith('data:') ? '' : u;
   }
 
   // A full address opens as it is, a bare host gets https, and anything else is a search.
@@ -60,7 +67,7 @@
     toggleBtn.classList.toggle('active', !panel.hidden);
     if (!panel.hidden) {
       const u = web.getURL();
-      if (!u || u === 'about:blank') web.src = HOME;
+      if (!u || u === 'about:blank') web.src = HOME || 'about:blank';
       url.focus();
     }
   }

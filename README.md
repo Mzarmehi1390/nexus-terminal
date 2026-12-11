@@ -56,11 +56,11 @@ Interface (`src/renderer/`): `index.html` and `styles.css`, plus `js/`:
   it into the active session as a UTF-8 paste, then Enter. This is the reliable way to type a
   Persian prompt into a terminal UI: the browser shapes the text, the terminal only forwards it.
   Enter sends, Shift+Enter adds a line, and the keyboard button in the top bar hides the bar.
-- Built-in browser: its first page is the app's own home (`nexus://home`, served by the app
-  itself) with a Google search box and quick links. It remembers the last page, keeps its own
-  session (cookies and logins), and has back, forward, reload and close in its toolbar. Its
-  sidebar button stays highlighted while the panel is open. Some sites refuse to run in an
-  embedded view; the error card says so and the link can be opened in Edge.
+- Built-in browser: its first page is the app's own home — a Google search box and quick
+  links, handed to the webview as a data URL built from `home.html` — so it always loads.
+  It keeps its own session (cookies and logins) and has back, forward, reload and close in
+  its toolbar. Its sidebar button stays highlighted while the panel is open. Some sites
+  refuse to run in an embedded view; the error card says so and the link can be opened in Edge.
 - Worktree agents: "New agent in worktree" gives an agent its own branch (`nexus/NAME`) and
   folder next to the repository, so agents never edit the same files. Its card shows the
   changes against its last commit, refreshed every 5 seconds. Git must be installed and on PATH.
