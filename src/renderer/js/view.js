@@ -38,13 +38,14 @@
   }
 
   // A pane header like an app toolbar: state, name, folder and the actions for this pane.
-  function leafHead(s) {
+  function leafHead(s, node) {
     const head = h('div', 'leaf-head');
     if (!s) {
       const label = h('span', 'leaf-name muted', 'Empty pane');
       const newBtn = h('button', 'leaf-name', 'New PowerShell');
       newBtn.addEventListener('click', () => N.sessions.create('powershell'));
-      head.append(label, newBtn);
+      const remove = iconButton('×', 'Remove this empty pane', () => removeEmpty(node));
+      head.append(label, newBtn, remove);
       return head;
     }
 
@@ -76,7 +77,7 @@
       const leaf = h('div', 'leaf');
       const host = h('div', 'pane-host');
       if (s) host.append(s.pane);
-      leaf.append(leafHead(s), host);
+      leaf.append(leafHead(s, node), host);
       return leaf;
     }
 
@@ -118,6 +119,7 @@
   }
 
   // Splits the pane that holds s. Inside the Agent Room a split switches to the terminal view.
+  // The new leaf is marked pending: it stays until a session fills it or the user removes it.
   function split(s, dir) {
     store.view = 'term';
     store.active = s;
@@ -128,7 +130,7 @@
           node.type = 'node';
           node.dir = dir;
           node.a = leaf;
-          node.b = { type: 'leaf', id: null };
+          node.b = { type: 'leaf', id: null, pending: true };
         }
         return;
       }
@@ -137,6 +139,39 @@
     })(store.layout);
     render();
     if (N.persistence) N.persistence.save();
+  }
+
+  // Removes one empty pane by its place in the tree (the × on its header).
+  function removeEmpty(target) {
+    (function walk(node, parent, side) {
+      if (node === target) {
+        if (!parent) store.layout = { type: 'leaf', id: null };
+        else parent[side] = parent[side === 'a' ? 'b' : 'a'];
+        return true;
+      }
+      if (node.type === 'leaf') return false;
+      return walk(node.a, node, 'a') || walk(node.b, node, 'b');
+    })(store.layout, null, null);
+    render();
+    if (N.persistence) N.persistence.save();
+  }
+
+  // Empty panes must never pile up. A leaf survives only when it holds a session, or it
+  // is a split placeholder waiting to be filled. Everything else — leftovers of older
+  // versions, stale leaves, empty roots — collapses into the pane next to it.
+  function prune(node) {
+    const live = new Set(store.sessions.map((x) => x.id));
+    function cut(n) {
+      if (n.type === 'leaf') {
+        if (n.id && !live.has(n.id)) return null;
+        return n.id || n.pending ? n : null;
+      }
+      const a = cut(n.a);
+      const b = cut(n.b);
+      if (a && b) { n.a = a; n.b = b; return n; }
+      return a || b || { type: 'leaf', id: null };
+    }
+    return cut(node);
   }
 
   // Every session that is not in the tree gets a leaf, so no terminal is hidden without a way back.
@@ -156,7 +191,10 @@
 
     (function fill(node) {
       if (node.type === 'leaf') {
-        if (!node.id && orphans.length) node.id = orphans.shift().id;
+        if (!node.id && orphans.length) {
+          node.id = orphans.shift().id;
+          delete node.pending;
+        }
       } else {
         fill(node.a);
         fill(node.b);
@@ -192,8 +230,11 @@
     for (const s of sessions) s.tab.classList.toggle('active', s === store.active);
 
     if (term) {
-      placeOrphans();
-      els.termHost.appendChild(renderNode(store.layout));
+      store.layout = prune(store.layout);
+      if (sessions.length) {
+        placeOrphans();
+        els.termHost.appendChild(renderNode(store.layout));
+      }
     } else {
       N.room.build();
     }

@@ -129,8 +129,9 @@ portable exe, the installer and the `win-unpacked` folder as one artifact of the
 
 - Sessions run as your Windows user with full access to your files, the same as a terminal you open yourself.
 - Some sites refuse to load in the built-in browser; use a normal browser for those.
-- Closing a session removes its pane and collapses the split, so no empty space stays behind;
-  a pane split on purpose but never filled shows a "New PowerShell" button.
+- Closing a session removes its pane and collapses the split, so no empty space stays behind.
+  Every render also prunes stray empty panes, so they can never pile up. A pane split on
+  purpose keeps its "New PowerShell" placeholder until a session fills it, and its × removes it.
 - Persian and Arabic output is shaped and ordered by `rtl.js` before it reaches the terminal;
   the ⇆ button in the top bar turns it off. A Persian word split across a redraw of a
   full-screen program (Claude Code and other TUIs) may still come out wrong — the toggle is there for that.

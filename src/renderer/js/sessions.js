@@ -78,6 +78,7 @@
       if (candidate.type === 'leaf') {
         if (!candidate.id || !store.sessions.some((x) => x.id === candidate.id && x !== s)) {
           candidate.id = s.id;
+          delete candidate.pending;
           placed = true;
         }
       } else {

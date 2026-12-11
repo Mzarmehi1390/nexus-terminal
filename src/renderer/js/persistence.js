@@ -6,10 +6,12 @@
   const KEY = 'nexus.layout';
 
   // The layout is stored by session position, not by id: ids change on every start.
+  // i:-2 marks a split placeholder waiting to be filled; i:-1 is any other empty leaf.
   function encode(node, index) {
     if (!node) return null;
     if (node.type === 'leaf') {
-      return { t: 'l', i: node.id === null ? -1 : (index.get(node.id) ?? -1) };
+      if (node.id !== null && node.id !== undefined) return { t: 'l', i: index.get(node.id) ?? -1 };
+      return { t: 'l', i: node.pending ? -2 : -1 };
     }
     return { t: 'n', d: node.dir, s: typeof node.share === 'number' ? node.share : 50, a: encode(node.a, index), b: encode(node.b, index) };
   }
@@ -17,7 +19,9 @@
   function decode(node, ids) {
     if (!node || typeof node.t !== 'string') return { type: 'leaf', id: null };
     if (node.t === 'l') {
-      return { type: 'leaf', id: node.i >= 0 ? (ids[node.i] ?? null) : null };
+      if (node.i === -2) return { type: 'leaf', id: null, pending: true };
+      if (typeof node.i !== 'number' || node.i < 0) return { type: 'leaf', id: null };
+      return { type: 'leaf', id: ids[node.i] ?? null };
     }
     return {
       type: 'node',
