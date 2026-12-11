@@ -104,5 +104,12 @@
   N.view.render();
   setInterval(() => N.agents.tick(), 1000);
   // Restoration runs from the stored module so the busy flag never collides with the first save.
-  if (N.persistence && N.persistence.restore) N.persistence.restore();
+  try {
+    const p = N.persistence && N.persistence.restore && N.persistence.restore();
+    if (p && p.catch) p.catch(() => {
+      // A failed restore leaves the fresh layout as it is.
+    });
+  } catch {
+    // Same for a synchronous failure.
+  }
 })();

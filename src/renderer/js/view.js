@@ -123,55 +123,79 @@
   function split(s, dir) {
     store.view = 'term';
     store.active = s;
-    (function walk(node) {
-      if (node.type === 'leaf') {
-        if (node.id === s.id) {
-          const leaf = { type: 'leaf', id: s.id };
-          node.type = 'node';
-          node.dir = dir;
-          node.a = leaf;
-          node.b = { type: 'leaf', id: null, pending: true };
+    try {
+      (function walk(node, depth) {
+        if (!node || depth > 64) return;
+        if (node.type === 'leaf') {
+          if (node.id === s.id) {
+            const leaf = { type: 'leaf', id: s.id };
+            node.type = 'node';
+            node.dir = dir;
+            node.a = leaf;
+            node.b = { type: 'leaf', id: null, pending: true };
+          }
+          return;
         }
-        return;
-      }
-      walk(node.a);
-      walk(node.b);
-    })(store.layout);
+        walk(node.a, depth + 1);
+        walk(node.b, depth + 1);
+      })(store.layout, 0);
+    } catch (err) {
+      // A layout we cannot walk falls back to a single pane for this session.
+      store.layout = { type: 'leaf', id: s.id };
+    }
     render();
     if (N.persistence) N.persistence.save();
   }
 
-  // Removes one empty pane by its place in the tree (the × on its header).
+  // Removes one empty pane by its place in the tree (the × on its header). The node that
+  // held it becomes the surviving child; nothing is ever left pointing at the same subtree.
   function removeEmpty(target) {
-    (function walk(node, parent, side) {
-      if (node === target) {
-        if (!parent) store.layout = { type: 'leaf', id: null };
-        else parent[side] = parent[side === 'a' ? 'b' : 'a'];
-        return true;
+    function cut(node) {
+      if (node === target) return null;
+      if (node.type === 'leaf') return node;
+      const a = cut(node.a);
+      const b = cut(node.b);
+      if (a && b) {
+        if (a === b) return a;
+        node.a = a;
+        node.b = b;
+        return node;
       }
-      if (node.type === 'leaf') return false;
-      return walk(node.a, node, 'a') || walk(node.b, node, 'b');
-    })(store.layout, null, null);
+      return a || b;
+    }
+    store.layout = cut(store.layout) || { type: 'leaf', id: null };
     render();
     if (N.persistence) N.persistence.save();
   }
 
   // Empty panes must never pile up. A leaf survives only when it holds a session, or it
   // is a split placeholder waiting to be filled. Everything else — leftovers of older
-  // versions, stale leaves, empty roots — collapses into the pane next to it.
+  // versions, stale leaves, empty roots — collapses into the pane next to it. A depth
+  // limit keeps a corrupted layout from ever hanging the interface.
   function prune(node) {
     const live = new Set(store.sessions.map((x) => x.id));
-    function cut(n) {
+    const seen = new Set();
+    function cut(n, depth) {
+      if (!n || typeof n !== 'object' || depth > 64) return null;
       if (n.type === 'leaf') {
-        if (n.id && !live.has(n.id)) return null;
-        return n.id || n.pending ? n : null;
+        if (n.id) {
+          if (!live.has(n.id) || seen.has(n.id)) return null;
+          seen.add(n.id);
+          return n;
+        }
+        return n.pending ? n : null;
       }
-      const a = cut(n.a);
-      const b = cut(n.b);
-      if (a && b) { n.a = a; n.b = b; return n; }
-      return a || b || { type: 'leaf', id: null };
+      const a = cut(n.a, depth + 1);
+      const b = cut(n.b, depth + 1);
+      if (a && b) {
+        if (a === b) return a;
+        n.a = a;
+        n.b = b;
+        return n;
+      }
+      return a || b;
     }
-    return cut(node);
+    return cut(node, 0) || { type: 'leaf', id: null };
   }
 
   // Every session that is not in the tree gets a leaf, so no terminal is hidden without a way back.
@@ -230,9 +254,15 @@
     for (const s of sessions) s.tab.classList.toggle('active', s === store.active);
 
     if (term) {
-      store.layout = prune(store.layout);
-      if (sessions.length) {
-        placeOrphans();
+      try {
+        store.layout = prune(store.layout);
+        if (sessions.length) {
+          placeOrphans();
+          els.termHost.appendChild(renderNode(store.layout));
+        }
+      } catch (err) {
+        // A layout we cannot render must never blank the window: fall back to one pane.
+        store.layout = { type: 'leaf', id: store.active ? store.active.id : null };
         els.termHost.appendChild(renderNode(store.layout));
       }
     } else {

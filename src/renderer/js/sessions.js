@@ -73,19 +73,24 @@
     store.view = 'term';
     // Put the new terminal where the active leaf was, or at the root when there was none.
     let placed = false;
-    (function place(candidate) {
-      if (placed) return;
-      if (candidate.type === 'leaf') {
-        if (!candidate.id || !store.sessions.some((x) => x.id === candidate.id && x !== s)) {
-          candidate.id = s.id;
-          delete candidate.pending;
-          placed = true;
+    try {
+      (function place(candidate, depth) {
+        if (placed || !candidate || depth > 64) return;
+        if (candidate.type === 'leaf') {
+          if (!candidate.id || !store.sessions.some((x) => x.id === candidate.id && x !== s)) {
+            candidate.id = s.id;
+            delete candidate.pending;
+            placed = true;
+          }
+        } else {
+          place(candidate.a, depth + 1);
+          place(candidate.b, depth + 1);
         }
-      } else {
-        place(candidate.a);
-        place(candidate.b);
-      }
-    })(store.layout);
+      })(store.layout, 0);
+    } catch (err) {
+      // A layout we cannot walk: this session simply takes the whole stage.
+      store.layout = { type: 'leaf', id: s.id };
+    }
     N.view.addTab(s);
     N.view.render();
     if (N.persistence) N.persistence.save();
@@ -115,26 +120,28 @@
     s.pane.remove();
     s.tab.remove();
     store.sessions.splice(store.sessions.indexOf(s), 1);
-    // Remove its leaf from the split tree. No empty space stays behind: a node
-    // collapses to its surviving child, and the root goes back to one empty leaf.
-    function drop(node, parent, side) {
-      if (node.type === 'leaf') {
-        if (node.id !== s.id) return;
-        if (!parent) store.layout = { type: 'leaf', id: null };
-        else parent[side] = parent[side === 'a' ? 'b' : 'a'];
-        return;
+    // Remove its leaf from the split tree. The node that held it becomes the child that
+    // survives — the tree must never keep two references to the same subtree, which broke
+    // rendering and froze the interface before.
+    function cut(node) {
+      if (node.type === 'leaf') return node.id === s.id ? null : node;
+      const a = cut(node.a);
+      const b = cut(node.b);
+      if (a && b) {
+        if (a === b) return a;
+        node.a = a;
+        node.b = b;
+        return node;
       }
-      drop(node.a, node, 'a');
-      drop(node.b, node, 'b');
-      if (!node.a || !node.b) {
-        const child = node.a || node.b;
-        if (child) {
-          if (!parent) store.layout = child;
-          else parent[side] = child;
-        }
-      }
+      return a || b;
     }
-    drop(store.layout, null, null);
+    let layout = null;
+    try {
+      layout = cut(store.layout);
+    } catch (err) {
+      // A layout we cannot walk: start over with this session alone.
+    }
+    store.layout = layout || { type: 'leaf', id: null };
     if (store.active === s) store.active = store.sessions[store.sessions.length - 1] || null;
     if (store.focused === s) store.focused = null;
     N.view.render();

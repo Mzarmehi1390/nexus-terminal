@@ -16,8 +16,9 @@
     return { t: 'n', d: node.dir, s: typeof node.share === 'number' ? node.share : 50, a: encode(node.a, index), b: encode(node.b, index) };
   }
 
-  function decode(node, ids) {
-    if (!node || typeof node.t !== 'string') return { type: 'leaf', id: null };
+  function decode(node, ids, depth) {
+    // A depth limit keeps a corrupted saved layout from hanging or crashing the start.
+    if (!node || typeof node.t !== 'string' || depth > 64) return { type: 'leaf', id: null };
     if (node.t === 'l') {
       if (node.i === -2) return { type: 'leaf', id: null, pending: true };
       if (typeof node.i !== 'number' || node.i < 0) return { type: 'leaf', id: null };
@@ -27,8 +28,8 @@
       type: 'node',
       dir: node.d === 'col' ? 'col' : 'row',
       share: typeof node.s === 'number' ? node.s : 50,
-      a: decode(node.a, ids),
-      b: decode(node.b, ids),
+      a: decode(node.a, ids, depth + 1),
+      b: decode(node.b, ids, depth + 1),
     };
   }
 
@@ -48,7 +49,8 @@
   }
 
   // Restores the sessions and the pane layout of the last run. The terminals themselves
-  // start again, so a fresh shell prompt is expected.
+  // start again, so a fresh shell prompt is expected. Anything that fails leaves the
+  // window with a fresh empty layout instead of a broken one.
   async function restore() {
     let data;
     try {
@@ -77,18 +79,24 @@
       if (!ids.length) return;
 
       const known = new Set(ids);
-      const tree = decode(data.layout, ids);
-      (function fix(node) {
-        if (!node) return;
-        if (node.type === 'leaf') {
-          if (node.id && !known.has(node.id)) node.id = null;
-          return;
-        }
-        fix(node.a);
-        fix(node.b);
-      })(tree);
+      let tree;
+      try {
+        tree = decode(data.layout, ids, 0);
+        (function fix(node, depth) {
+          if (!node || depth > 64) return;
+          if (node.type === 'leaf') {
+            if (node.id && !known.has(node.id)) node.id = null;
+            return;
+          }
+          fix(node.a, depth + 1);
+          fix(node.b, depth + 1);
+        })(tree, 0);
+      } catch (err) {
+        // A saved layout we cannot rebuild: the sessions come back as one stacked group.
+        tree = null;
+      }
 
-      store.layout = tree;
+      store.layout = tree || { type: 'leaf', id: null };
       store.active = store.sessions[store.sessions.length - 1] || null;
       store.view = 'term';
     } finally {
