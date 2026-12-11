@@ -16,11 +16,7 @@
   });
 
   // The sidebar keeps showing that the editor is open behind the dialog.
-  // Closing empties the text first: a dialog holding megabytes repaints slowly otherwise.
-  function closeDialog() {
-    dialog.close();
-  }
-
+  // Close is native now (a form with method="dialog"), so no JS is needed to dismiss it.
   dialog.addEventListener('close', () => {
     $('#go-editor').classList.remove('active');
     area.value = '';
@@ -58,8 +54,6 @@
 
   $('#ed-open').addEventListener('click', load);
   $('#ed-save').addEventListener('click', save);
-  $('#ed-close').addEventListener('click', closeDialog);
-  dialog.addEventListener('cancel', closeDialog);
 
   path.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {

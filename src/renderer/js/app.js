@@ -28,8 +28,12 @@
 
   // The window's drag regions (title bar and brand row) swallow clicks even where a modal
   // dialog covers them. While any dialog is open, mark the body so CSS releases the drag.
+  // Clicking the dark area around a dialog also closes it, the way people expect.
   for (const d of document.querySelectorAll('dialog')) {
     d.addEventListener('close', () => { delete document.body.dataset.modal; });
+    d.addEventListener('click', (e) => {
+      if (e.target === d) d.close();
+    });
   }
   const showModal = HTMLDialogElement.prototype.showModal;
   HTMLDialogElement.prototype.showModal = function () {

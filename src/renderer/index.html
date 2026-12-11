@@ -198,26 +198,30 @@
   </dialog>
 
   <dialog id="diff-dialog">
-    <div class="diff-head">
-      <h2 id="diff-title">Changes</h2>
-      <menu>
-        <button id="diff-copy">Copy patch</button>
-        <button id="diff-close" class="primary">Close</button>
-      </menu>
-    </div>
-    <pre id="diff-pre" dir="ltr"></pre>
+    <form method="dialog">
+      <div class="diff-head">
+        <h2 id="diff-title">Changes</h2>
+        <menu>
+          <button type="button" id="diff-copy">Copy patch</button>
+          <button type="submit" value="cancel" id="diff-close" class="primary">Close</button>
+        </menu>
+      </div>
+      <pre id="diff-pre" dir="ltr"></pre>
+    </form>
   </dialog>
 
   <dialog id="editor-dialog">
-    <h2>Editor</h2>
-    <div class="ed-path-row">
-      <input id="ed-path" dir="ltr" placeholder="Full path, e.g. C:\Projects\my-app\src\main.js" spellcheck="false">
-      <button id="ed-open">Open</button>
-      <button id="ed-save" class="primary">Save</button>
-      <button id="ed-close">Close</button>
-    </div>
-    <div id="ed-status" class="muted">Enter a path and press Open. Only plain text up to 2 MB.</div>
-    <textarea id="ed-area" dir="ltr" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea>
+    <form method="dialog">
+      <h2>Editor</h2>
+      <div class="ed-path-row">
+        <input id="ed-path" dir="ltr" placeholder="Full path, e.g. C:\Projects\my-app\src\main.js" spellcheck="false">
+        <button type="button" id="ed-open">Open</button>
+        <button type="button" id="ed-save" class="primary">Save</button>
+        <button type="submit" value="cancel" id="ed-close">Close</button>
+      </div>
+      <div id="ed-status" class="muted">Enter a path and press Open. Only plain text up to 2 MB.</div>
+      <textarea id="ed-area" dir="ltr" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea>
+    </form>
   </dialog>
 
   <dialog id="settings-dialog">

@@ -20,11 +20,7 @@
     }
   }
 
-  // Closing empties the patch first: a dialog holding a large diff repaints slowly otherwise.
-  function closeDialog() {
-    dialog.close();
-  }
-
+  // Close is native now (a form with method="dialog"); the patch is cleared when it goes.
   dialog.addEventListener('close', () => {
     pre.textContent = '';
   });
@@ -36,9 +32,6 @@
       // The clipboard is unavailable; the text can still be selected by hand.
     }
   });
-
-  $('#diff-close').addEventListener('click', closeDialog);
-  dialog.addEventListener('cancel', closeDialog);
 
   N.diff = { open };
 })();
