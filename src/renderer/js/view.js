@@ -14,7 +14,14 @@
     segTerm: $('#seg-term'),
     segRoom: $('#seg-room'),
     btnBack: $('#btn-back'),
+    goRoom: $('#go-room'),
   };
+
+  // The last folder of a worktree path, shown next to the session name.
+  function folder(p) {
+    const parts = String(p).split(/[\\/]+/).filter(Boolean);
+    return parts[parts.length - 1] || p;
+  }
 
   function addTab(s) {
     const dot = h('span', 'dot');
@@ -30,46 +37,52 @@
     els.tabs.appendChild(tab);
   }
 
-  // Puts a pane in a leaf, or parks it if it belongs nowhere. Every pane keeps its terminal.
-  function move(sessionId, target) {
-    const s = store.sessions.find((x) => x.id === sessionId);
-    if (s) target.appendChild(s.pane);
+  // A pane header like an app toolbar: state, name, folder and the actions for this pane.
+  function leafHead(s) {
+    const head = h('div', 'leaf-head');
+    if (!s) {
+      const label = h('span', 'leaf-name muted', 'Empty pane');
+      const newBtn = h('button', 'leaf-name', 'New PowerShell');
+      newBtn.addEventListener('click', () => N.sessions.create('powershell'));
+      head.append(label, newBtn);
+      return head;
+    }
+
+    const dot = h('span', 'dot ' + s.prev);
+    const name = h('button', 'leaf-name', s.name);
+    name.title = 'Make this the active session';
+    name.addEventListener('click', () => N.sessions.select(s));
+
+    const cwd = h('span', 'leaf-cwd', s.cwd ? folder(s.cwd) : '');
+    if (s.cwd) cwd.title = s.cwd;
+
+    head.append(
+      dot,
+      name,
+      cwd,
+      iconButton('⌫', 'Clear the screen', () => s.term.clear()),
+      iconButton('⬌', 'Split right', () => split(s, 'row')),
+      iconButton('⬍', 'Split down', () => split(s, 'col')),
+    );
+    s.leafDot = dot;
+    return head;
   }
 
-  // Builds the split tree. Each leaf has its own header with split buttons.
-  function renderNode(node, parent) {
+  // Builds the split tree. Every pane, single or not, gets its header.
+  function renderNode(node) {
     if (node.type === 'leaf') {
       const s = store.sessions.find((x) => x.id === node.id);
       const leaf = h('div', 'leaf');
-
-      const head = h('div', 'leaf-head');
-      if (s) {
-        const name = h('button', 'leaf-name', s.name);
-        name.addEventListener('click', () => N.sessions.select(s));
-        head.append(name);
-      } else {
-        head.append(h('span', 'leaf-name muted', 'Empty pane'));
-      }
       const host = h('div', 'pane-host');
-
-      if (s) {
-        head.append(
-          iconButton('⬌', 'Split right', (e) => { e.stopPropagation(); split(s, 'row'); }),
-          iconButton('⬍', 'Split down', (e) => { e.stopPropagation(); split(s, 'col'); }),
-        );
-        move(node.id, host);
-      } else {
-        const openBtn = h('button', 'leaf-name', 'Open PowerShell here');
-        openBtn.addEventListener('click', () => N.sessions.create('powershell'));
-        head.replaceChildren(openBtn);
-      }
-      leaf.append(head, host);
+      if (s) host.append(s.pane);
+      leaf.append(leafHead(s), host);
       return leaf;
     }
+
     const nodeEl = h('div', 'split ' + node.dir);
     const divider = h('div', 'divider');
-    const aEl = renderNode(node.a, node);
-    const bEl = renderNode(node.b, node);
+    const aEl = renderNode(node.a);
+    const bEl = renderNode(node.b);
     nodeEl.append(aEl, divider, bEl);
 
     // Dragging the divider resizes the two halves. A 15/85 limit keeps both usable.
@@ -89,7 +102,6 @@
         frac = Math.min(85, Math.max(15, ratio));
         node.share = frac;
         applySize();
-        // The terminals need to refit their columns and rows after the divider moved.
         for (const s of store.sessions) N.sessions.fit(s);
       };
       const onUp = () => {
@@ -126,8 +138,41 @@
     if (N.persistence) N.persistence.save();
   }
 
-  // Shows the active terminal, or the room. Every terminal pane is moved to the place its view needs;
-  // the panes themselves are never recreated, so each keeps its scrollback.
+  // Every session that is not in the tree gets a leaf, so no terminal is hidden without a way back.
+  function placeOrphans() {
+    const assigned = new Set();
+    (function collect(node) {
+      if (node.type === 'leaf') {
+        if (node.id) assigned.add(node.id);
+      } else {
+        collect(node.a);
+        collect(node.b);
+      }
+    })(store.layout);
+
+    const orphans = store.sessions.filter((s) => !assigned.has(s.id));
+    if (!orphans.length) return;
+
+    (function fill(node) {
+      if (node.type === 'leaf') {
+        if (!node.id && orphans.length) node.id = orphans.shift().id;
+      } else {
+        fill(node.a);
+        fill(node.b);
+      }
+    })(store.layout);
+
+    if (orphans.length) {
+      let root = store.layout;
+      for (const s of orphans) {
+        root = { type: 'node', dir: 'row', a: root, b: { type: 'leaf', id: s.id }, share: 70 };
+      }
+      store.layout = root;
+    }
+  }
+
+  // Shows the active terminal, or the room. Panes are moved, never recreated, so each keeps its
+  // scrollback; the view buttons and the composer follow whatever is on screen.
   function render() {
     const { sessions, focused } = store;
     const term = store.view === 'term';
@@ -141,43 +186,18 @@
     els.segTerm.classList.toggle('on', term);
     els.segRoom.classList.toggle('on', !term);
     els.btnBack.hidden = !focused;
+    document.body.dataset.view = store.view;
+    if (els.goRoom) els.goRoom.classList.toggle('active', !term);
     for (const s of sessions) s.tab.classList.toggle('active', s === store.active);
 
     if (term) {
-      // Assign any session that lost its leaf to an empty one, so every terminal is visible somewhere.
-      const assigned = new Set();
-      (function collect(node) {
-        if (node.type === 'leaf') {
-          if (node.id) assigned.add(node.id);
-        } else {
-          collect(node.a);
-          collect(node.b);
-        }
-      })(store.layout);
-      const orphans = sessions.filter((s) => !assigned.has(s.id));
-      if (orphans.length) {
-        (function fill(node) {
-          if (node.type === 'leaf') {
-            if (!node.id && orphans.length) node.id = orphans.shift().id;
-          } else {
-            fill(node.a);
-            fill(node.b);
-          }
-        })(store.layout);
-        if (orphans.length) {
-          // No empty leaf left: attach the remaining sessions to the root as new leaves.
-          let root = store.layout;
-          for (const s of orphans) {
-            root = { type: 'node', dir: 'row', a: root, b: { type: 'leaf', id: s.id }, share: 70 };
-          }
-          store.layout = root;
-        }
-      }
-      els.termHost.appendChild(renderNode(store.layout, null));
+      placeOrphans();
+      els.termHost.appendChild(renderNode(store.layout));
     } else {
       N.room.build();
     }
     N.agents.tick();
+    if (N.composer) N.composer.sync();
 
     requestAnimationFrame(() => {
       const shown = term ? sessions : (focused ? [focused] : sessions);

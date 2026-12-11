@@ -1,6 +1,6 @@
 'use strict';
 
-const { BrowserWindow, nativeTheme } = require('electron');
+const { BrowserWindow, nativeTheme, shell } = require('electron');
 const path = require('node:path');
 
 // The window chrome follows the Windows theme, the same way the interface inside does.
@@ -42,6 +42,14 @@ function createWindow() {
     webPreferences.nodeIntegration = false;
     webPreferences.contextIsolation = true;
     webPreferences.sandbox = true;
+  });
+
+  // A link that wants its own window opens in the normal browser instead of a second embedded one.
+  win.webContents.on('did-attach-webview', (_e, contents) => {
+    contents.setWindowOpenHandler(({ url }) => {
+      if (/^https?:\/\//i.test(url)) shell.openExternal(url);
+      return { action: 'deny' };
+    });
   });
 
   // Windows can switch theme while the app is open: repaint the caption buttons and tell the interface.

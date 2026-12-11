@@ -27,10 +27,12 @@
       </div>
       <div class="side-scroll">
         <div class="group-label">Start</div>
-        <button class="side-btn" data-new="claude">Claude Code</button>
         <button class="side-btn" data-new="powershell">PowerShell</button>
         <button class="side-btn" data-new="cmd">Command Prompt</button>
         <button class="side-btn" data-new="wsl">WSL</button>
+        <div class="group-label">AI agents</div>
+        <div id="ai-list"></div>
+        <p id="ai-hint" class="hint" hidden>No AI CLI found on PATH. Add yours with "+ Add CLI" below.</p>
         <div class="group-label">Your CLIs</div>
         <div id="clis"></div>
         <button class="side-btn" id="add-wt">New agent in worktree</button>
@@ -44,7 +46,7 @@
         <button class="side-btn" id="toggle-browser">Browser</button>
       </div>
       <div class="side-foot">
-        <button class="side-btn" id="go-hooks">Agent status: hooks</button>
+        <button class="side-btn" id="go-hooks">Claude status hooks</button>
         <button class="side-btn" id="cycle-theme">Theme: System</button>
         <div id="status"></div>
       </div>
@@ -55,6 +57,7 @@
       <header id="topbar">
         <button class="icon" id="open-side" title="Show the sidebar" aria-label="Show the sidebar">☰</button>
         <div id="tabs" role="tablist" aria-label="Sessions"></div>
+        <button class="icon" id="toggle-composer" title="Input bar" aria-label="Show or hide the input bar">⌨</button>
         <div class="segment" role="group" aria-label="View">
           <button id="seg-term" class="on">Terminal</button>
           <button id="seg-room">Room</button>
@@ -65,7 +68,7 @@
         <div id="stage">
           <div id="empty">
             <p class="empty-title">No sessions yet</p>
-            <p class="muted">Start Claude Code or a shell from the sidebar.</p>
+            <p class="muted">Start an AI agent or a shell from the sidebar.</p>
             <p class="muted"><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>T</kbd> opens PowerShell · <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>A</kbd> opens the room</p>
           </div>
           <div id="term-host"></div>
@@ -97,13 +100,32 @@
             <button class="icon" id="find-next" title="Next match" aria-label="Next match">↓</button>
             <button class="icon" id="find-close" title="Close find" aria-label="Close find">×</button>
           </div>
+
+          <form id="composer" autocomplete="off">
+            <textarea id="composer-input" rows="1" dir="auto" spellcheck="false" autocapitalize="off" autocorrect="off"
+              placeholder="Type here and press Enter — Persian and English go in correctly."></textarea>
+            <button id="composer-send" type="submit" class="primary" disabled>Send</button>
+          </form>
         </div>
 
         <section id="browser" hidden aria-label="Browser">
-          <form id="url-form" autocomplete="off">
-            <input id="url" dir="ltr" placeholder="Search or enter an address" spellcheck="false" aria-label="Address">
-          </form>
-          <webview id="web" partition="persist:nexus" allowpopups></webview>
+          <div id="browser-bar">
+            <button class="icon" id="br-back" title="Back" aria-label="Back">←</button>
+            <button class="icon" id="br-fwd" title="Forward" aria-label="Forward">→</button>
+            <button class="icon" id="br-reload" title="Reload" aria-label="Reload">⟳</button>
+            <form id="url-form" autocomplete="off">
+              <input id="url" dir="ltr" placeholder="Search or enter an address" spellcheck="false" aria-label="Address">
+            </form>
+            <button class="icon" id="br-close" title="Close the browser" aria-label="Close the browser">×</button>
+          </div>
+          <div id="br-progress" hidden></div>
+          <div id="br-error" hidden>
+            <p class="err-title">This page could not load.</p>
+            <p class="muted" id="br-error-text"></p>
+            <p class="muted">Some sites refuse to run inside an app; open the link in Edge if it keeps failing.</p>
+            <button id="br-retry" class="primary">Try again</button>
+          </div>
+          <webview id="web" partition="persist:nexus"></webview>
         </section>
       </div>
     </main>
@@ -120,7 +142,7 @@
           placeholder="fix-login">
       </label>
       <label>Command
-        <input id="wt-cli" dir="ltr" required maxlength="300" value="claude" spellcheck="false">
+        <input id="wt-cli" dir="ltr" required maxlength="300" spellcheck="false" placeholder="claude, codex, gemini …">
       </label>
       <p class="muted">Creates branch nexus/NAME and a separate folder next to the repository, so agents do not write over each other.</p>
       <p id="wt-error" class="error"></p>
@@ -218,6 +240,8 @@
   <script src="js/ssh.js"></script>
   <script src="js/diff.js"></script>
   <script src="js/editor.js"></script>
+  <script src="js/clis-detect.js"></script>
+  <script src="js/composer.js"></script>
   <script src="js/persistence.js"></script>
   <script src="js/app.js"></script>
 </body>

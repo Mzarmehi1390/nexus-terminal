@@ -154,5 +154,15 @@
     if (text) N.bridge.writeClipboard(text);
   }
 
-  N.sessions = { create, find, fit, close, select, cycle, copy };
+  // Sends text the way the broadcast bar does: bracketed paste, then Enter in a second write,
+  // which TUIs such as Claude Code and Codex use to submit a multi-line prompt.
+  function send(s, text) {
+    if (!s || s.exited || typeof text !== 'string' || !text.trim()) return;
+    N.bridge.write(s.id, '\x1b[200~' + text + '\x1b[201~');
+    setTimeout(() => N.bridge.write(s.id, '\r'), 120);
+    s.sent++;
+    N.agents.tick();
+  }
+
+  N.sessions = { create, find, fit, close, select, cycle, copy, send };
 })();

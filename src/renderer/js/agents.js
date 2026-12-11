@@ -64,6 +64,7 @@
         s.prev = st;
       }
       s.tabDot.className = 'dot ' + st;
+      if (s.leafDot) s.leafDot.className = 'dot ' + st;
     }
     N.room.update();
   }

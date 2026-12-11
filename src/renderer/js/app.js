@@ -83,10 +83,10 @@
   const hooksBtn = $('#go-hooks');
   const paintHooks = () => {
     const off = N.config.hooksOff();
-    hooksBtn.textContent = off ? 'Agent status: text' : 'Agent status: hooks';
+    hooksBtn.textContent = off ? 'Claude hooks: off' : 'Claude hooks: on';
     hooksBtn.title = off
-      ? 'Status comes from guessing the terminal text. Click to use Claude Code hooks instead.'
-      : 'Status comes from Claude Code hooks (exact). Click to guess from the terminal text instead.';
+      ? 'Claude Code status comes from guessing the terminal text. Click to use its hooks instead.'
+      : 'Claude Code reports its exact state through hooks. Click to guess from the terminal instead.';
   };
   hooksBtn.addEventListener('click', () => {
     try {

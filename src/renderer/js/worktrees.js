@@ -13,9 +13,11 @@
   $('#add-wt').addEventListener('click', () => {
     form.reset();
     repo.value = localStorage.getItem(REPO_KEY) || '';
+    // The first AI CLI found on this machine is the sensible default for a new agent.
+    $('#wt-cli').value = N.detected && N.detected.length ? N.detected[0].command : '';
     error.textContent = '';
     dialog.showModal();
-    (repo.value ? name : repo).focus();
+    (repo.value ? ($('#wt-cli').value ? name : $('#wt-cli')) : repo).focus();
   });
 
   $('#wt-cancel').addEventListener('click', () => dialog.close());

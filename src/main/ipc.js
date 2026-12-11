@@ -6,6 +6,7 @@ const system = require('./system');
 const git = require('./git');
 const hooks = require('./hooks');
 const files = require('./files');
+const detect = require('./detect');
 
 // The only channels the interface can use. Anything malformed is ignored, never passed on.
 function register() {
@@ -43,6 +44,7 @@ function register() {
     if (!isText(id)) throw new Error('Invalid session');
     return hooks.read(id);
   });
+  ipcMain.handle('clis:detect', () => detect.list());
 
   ipcMain.handle('sys:status', () => system.snapshot(sessions.count()));
   ipcMain.handle('theme:isDark', () => nativeTheme.shouldUseDarkColors);

@@ -11,7 +11,13 @@
 
   $('#go-editor').addEventListener('click', () => {
     dialog.showModal();
+    $('#go-editor').classList.add('active');
     path.focus();
+  });
+
+  // The sidebar keeps showing that the editor is open behind the dialog.
+  dialog.addEventListener('close', () => {
+    $('#go-editor').classList.remove('active');
   });
 
   async function load() {
