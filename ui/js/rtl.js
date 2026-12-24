@@ -228,7 +228,7 @@
     let last = 'L'; // the start of the line behaves as LTR
     for (let i = 0; i < eff.length; i++) {
       if (eff[i] !== 'N') { last = eff[i]; continue; }
-      let next = 'L'; // the end of the line behaves as LTR
+      let next = base; // the end of the line behaves like the paragraph direction
       for (let j = i + 1; j < eff.length; j++) {
         if (eff[j] !== 'N') { next = eff[j]; break; }
       }
