@@ -136,11 +136,19 @@
     return clusters(str).reverse().join('');
   }
 
-  // Tokenizes a run into maximal RTL-letter sequences, digit sequences and
-  // single other characters (spaces, punctuation), reusing the same ranges as
-  // RTL_RE. Digit sequences stay whole tokens so their order is never reversed.
+  // Tokenizes a line into maximal RTL-letter sequences, whole numbers (with
+  // their decimal separators), Latin/Cyrillic words and single other characters
+  // (spaces, punctuation), reusing the same ranges as RTL_RE. Words and numbers
+  // stay whole tokens so laying a paragraph out right to left never reverses
+  // "hello" into "olleh" or "2.5" into "5.2".
   const RTL_CLASS = '\\u0590-\\u05FF\\u0600-\\u065F\\u066E-\\u06D3\\u06D5-\\u06EF\\u06FA-\\u06FF\\u0750-\\u077F\\u08A0-\\u08FF\\uFB50-\\uFBFF\\uFE70-\\uFEFC';
-  const TOKEN_RE = new RegExp('[' + RTL_CLASS + ']+|[0-9\\u0660-\\u0669\\u06F0-\\u06F9]+|[\\s\\S]', 'gu');
+  const TOKEN_RE = new RegExp(
+    '[' + RTL_CLASS + ']+' +
+    '|[0-9\\u0660-\\u0669\\u06F0-\\u06F9]+(?:[.,:/\\-][0-9\\u0660-\\u0669\\u06F0-\\u06F9]+)*' +
+    '|[A-Za-z\\u00C0-\\u024F\\u0370-\\u04FF]+' +
+    '|[\\s\\S]',
+    'gu'
+  );
 
   // The next code point from i that takes part in joining, skipping marks.
   function nextJoinCp(src, i) {
@@ -224,7 +232,7 @@
       for (let j = i + 1; j < eff.length; j++) {
         if (eff[j] !== 'N') { next = eff[j]; break; }
       }
-      eff[i] = last === next ? last : 'L';
+      eff[i] = last === next ? last : base === 'R' ? 'N' : 'L';
     }
 
     const runs = [];
