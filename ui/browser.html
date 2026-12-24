@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Nexus Browser</title>
+  <link rel="stylesheet" href="browser.css">
+</head>
+<body>
+  <header class="browser-bar">
+    <button id="back" title="Back" aria-label="Back"></button>
+    <button id="fwd" title="Forward" aria-label="Forward"></button>
+    <button id="reload" title="Reload" aria-label="Reload"></button>
+    <button id="home" title="Home" aria-label="Home"></button>
+    <form id="f" autocomplete="off">
+      <input id="url" dir="ltr" placeholder="Search with Google, or type an address" spellcheck="false" aria-label="Address">
+    </form>
+    <button id="close" title="Close" aria-label="Close"></button>
+  </header>
+  <script src="js/core.js"></script>
+  <script src="js/browser-toolbar.js"></script>
+</body>
+</html>

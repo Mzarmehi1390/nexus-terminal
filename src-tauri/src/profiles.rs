@@ -1,0 +1,295 @@
+//! Session profiles: turns what the interface asks for (a built-in name or a
+//! command line) into a program and argument list for the PTY.
+//!
+//! Windows consoles default to a legacy code page, so every console switches to
+//! UTF-8 (65001): Persian and other Unicode text stays intact in both directions.
+
+use serde::Deserialize;
+use std::path::{Path, PathBuf};
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(untagged)]
+pub enum Spec {
+    Profile(String),
+    Custom(CustomSpec),
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct CustomSpec {
+    #[serde(default)]
+    pub name: String,
+    pub command: String,
+    #[serde(default)]
+    pub cwd: Option<String>,
+}
+
+impl Spec {
+    pub fn cwd(&self) -> Option<&str> {
+        match self {
+            Spec::Profile(_) => None,
+            Spec::Custom(c) => c.cwd.as_deref(),
+        }
+    }
+
+    /// Whether this session runs Claude Code. The command may be a bare name or a
+    /// full path, quoted or not: the file name decides.
+    pub fn is_claude(&self) -> bool {
+        match self {
+            Spec::Profile(name) => name == "claude",
+            Spec::Custom(c) => {
+                let command = c.command.trim();
+                if command.is_empty() {
+                    return false;
+                }
+                let (token, _) = first_token(command);
+                let token = token.trim_matches('"');
+                let base = token.rsplit(|c| c == '/' || c == '\\').next().unwrap_or(token);
+                let lower = base.to_ascii_lowercase();
+                let stem = lower
+                    .strip_suffix(".exe")
+                    .or_else(|| lower.strip_suffix(".cmd"))
+                    .or_else(|| lower.strip_suffix(".bat"))
+                    .or_else(|| lower.strip_suffix(".ps1"))
+                    .unwrap_or(&lower);
+                stem == "claude"
+            }
+        }
+    }
+}
+
+/// How a command was wrapped, so extra flags (the Claude Code hook settings) can
+/// be added in the right place: as real arguments for a direct program, or inside
+/// the command line string for a shell wrapper.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Wrap {
+    None,
+    PowerShell,
+    Posix,
+}
+
+#[derive(Debug, Clone)]
+pub struct Resolved {
+    pub file: String,
+    pub args: Vec<String>,
+    pub wrap: Wrap,
+}
+
+#[cfg(windows)]
+const UTF8: &str = "[Console]::InputEncoding=[Text.Encoding]::UTF8; [Console]::OutputEncoding=[Text.Encoding]::UTF8;";
+
+pub fn resolve(spec: &Spec) -> Result<Resolved, String> {
+    match spec {
+        Spec::Profile(name) => builtin(name),
+        Spec::Custom(c) => resolve_command(&c.command),
+    }
+}
+
+#[cfg(windows)]
+fn builtin(name: &str) -> Result<Resolved, String> {
+    match name {
+        "powershell" => Ok(Resolved {
+            file: "powershell.exe".into(),
+            args: vec![
+                "-NoLogo".into(),
+                "-NoExit".into(),
+                "-Command".into(),
+                UTF8.into(),
+            ],
+            wrap: Wrap::PowerShell,
+        }),
+        "cmd" => Ok(Resolved {
+            file: "cmd.exe".into(),
+            args: vec!["/d".into(), "/k".into(), "chcp 65001>nul".into()],
+            wrap: Wrap::None,
+        }),
+        "claude" => Ok(Resolved {
+            file: "powershell.exe".into(),
+            args: vec![
+                "-NoLogo".into(),
+                "-NoExit".into(),
+                "-Command".into(),
+                format!("{UTF8} claude"),
+            ],
+            wrap: Wrap::PowerShell,
+        }),
+        "wsl" => Ok(Resolved {
+            file: "wsl.exe".into(),
+            args: vec![],
+            wrap: Wrap::None,
+        }),
+        other => Err(format!("Unknown profile: {other}")),
+    }
+}
+
+#[cfg(not(windows))]
+fn builtin(name: &str) -> Result<Resolved, String> {
+    let shell = default_shell();
+    match name {
+        "powershell" | "cmd" | "wsl" => Ok(Resolved {
+            file: shell,
+            args: vec![],
+            wrap: Wrap::None,
+        }),
+        "claude" => Ok(Resolved {
+            file: shell,
+            args: vec!["-lc".into(), "claude".into()],
+            wrap: Wrap::None,
+        }),
+        other => Err(format!("Unknown profile: {other}")),
+    }
+}
+
+#[cfg(not(windows))]
+fn default_shell() -> String {
+    std::env::var("SHELL").unwrap_or_else(|_| "/bin/bash".to_string())
+}
+
+fn resolve_command(command: &str) -> Result<Resolved, String> {
+    let command = command.trim();
+    if command.is_empty() || command.len() > 1000 || command.contains('\n') || command.contains('\r')
+    {
+        return Err("Invalid command".into());
+    }
+
+    let (file, rest) = first_token(command);
+    let is_direct = Path::new(file).is_file()
+        && ((cfg!(windows) && file.to_ascii_lowercase().ends_with(".exe")) || !cfg!(windows));
+    if is_direct {
+        return Ok(Resolved {
+            file: file.to_string(),
+            args: split_args(rest),
+            wrap: Wrap::None,
+        });
+    }
+
+    #[cfg(windows)]
+    {
+        // PowerShell reads a quoted path as a string, so a quoted command needs
+        // the call operator. Everything else goes through PowerShell so .cmd and
+        // .ps1 shims and aliases resolve the way they do when typed by hand.
+        let line = if command.starts_with('"') {
+            format!("& {command}")
+        } else {
+            command.to_string()
+        };
+        Ok(Resolved {
+            file: "powershell.exe".into(),
+            args: vec![
+                "-NoLogo".into(),
+                "-NoExit".into(),
+                "-Command".into(),
+                format!("{UTF8} {line}"),
+            ],
+            wrap: Wrap::PowerShell,
+        })
+    }
+    #[cfg(not(windows))]
+    {
+        Ok(Resolved {
+            file: default_shell(),
+            args: vec!["-lc".into(), command.to_string()],
+            wrap: Wrap::Posix,
+        })
+    }
+}
+
+/// Adds `--settings <path>` to a resolved command, quoting it for the shell that
+/// will run it. This is what wires Claude Code's status hooks into a session
+/// without touching the user's own settings.
+pub fn append_settings(resolved: &mut Resolved, settings: &str) {
+    match resolved.wrap {
+        Wrap::None => {
+            resolved.args.push("--settings".into());
+            resolved.args.push(settings.to_string());
+        }
+        Wrap::PowerShell => {
+            let quoted = format!("'{}'", settings.replace('\'', "''"));
+            if let Some(last) = resolved.args.last_mut() {
+                last.push_str(&format!(" --settings {quoted}"));
+            }
+        }
+        Wrap::Posix => {
+            let quoted = format!("'{}'", settings.replace('\'', "'\\''"));
+            if let Some(last) = resolved.args.last_mut() {
+                last.push_str(&format!(" --settings {quoted}"));
+            }
+        }
+    }
+}
+
+/// The folder a session starts in: the requested worktree when it still exists,
+/// otherwise the user's home folder.
+pub fn working_dir(spec: &Spec) -> PathBuf {
+    if let Some(dir) = spec.cwd() {
+        let path = PathBuf::from(dir);
+        if path.is_dir() {
+            return path;
+        }
+    }
+    home_dir()
+}
+
+pub fn home_dir() -> PathBuf {
+    #[cfg(windows)]
+    if let Some(home) = std::env::var_os("USERPROFILE") {
+        return PathBuf::from(home);
+    }
+    if let Some(home) = std::env::var_os("HOME") {
+        return PathBuf::from(home);
+    }
+    std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."))
+}
+
+/// Splits the first token of a command from the rest: a quoted path first, then
+/// anything up to the next whitespace.
+pub fn first_token(command: &str) -> (&str, &str) {
+    let s = command.trim_start();
+    if let Some(rest) = s.strip_prefix('"') {
+        if let Some(end) = rest.find('"') {
+            let token = &rest[..end];
+            let after = rest[end + 1..].trim_start();
+            return (token, after);
+        }
+    }
+    match s.find(char::is_whitespace) {
+        Some(i) => (&s[..i], s[i..].trim_start()),
+        None => (s, ""),
+    }
+}
+
+/// Splits an argument string on whitespace, honouring single and double quotes so
+/// paths with spaces survive as one argument.
+pub fn split_args(rest: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut cur = String::new();
+    let mut quote: Option<char> = None;
+    let mut has = false;
+    for ch in rest.chars() {
+        match quote {
+            Some(q) => {
+                if ch == q {
+                    quote = None;
+                } else {
+                    cur.push(ch);
+                }
+            }
+            None => {
+                if ch == '"' || ch == '\'' {
+                    quote = Some(ch);
+                    has = true;
+                } else if ch.is_whitespace() {
+                    if has || !cur.is_empty() {
+                        out.push(std::mem::take(&mut cur));
+                        has = false;
+                    }
+                } else {
+                    cur.push(ch);
+                }
+            }
+        }
+    }
+    if has || !cur.is_empty() {
+        out.push(cur);
+    }
+    out
+}

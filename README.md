@@ -1,156 +1,157 @@
 # Nexus Terminal
 
-A Windows terminal for AI coding agents. It is an Electron app: real terminals
-(node-pty) for any AI CLI, with split panes, an Agent Room, a built-in browser, an
-input bar for Persian and English prompts, and system status in one window.
+A Windows terminal for AI coding agents, rewritten in Rust. It is a Tauri 2
+application: the system side (terminals, agents, git, files, browser, status) is
+Rust, and the interface is a static web UI bundled into the executable — no
+Electron, no Node runtime, no `node_modules`.
 
-Version 1.0.0 — see [CHANGELOG.md](CHANGELOG.md) for what shipped.
+Version 2.0.0 — see [CHANGELOG.md](CHANGELOG.md) for what changed in the rewrite.
 
 ## Layout
 
-Main process (`src/main/`):
+Rust backend (`src-tauri/src/`):
 
-- `main.js`: app start, single instance, lifecycle
-- `window.js`: the window and its security settings
-- `ipc.js`: the only channels the interface can use
-- `sessions.js`: terminal processes (node-pty)
-- `profiles.js`: the program each session starts
-- `detect.js`: finds the AI CLIs installed on PATH
-- `system.js`: CPU, memory and uptime
-- `hooks.js`: Claude Code status hooks: a settings file per session and the state files they write
-- `git.js`: worktrees for agents, their changes and the full patch
-- `files.js`: the editor's read and write (plain text, up to 2 MB)
-- `preload.js`: the only bridge between the interface and the system
+- `main.rs`: app start, window controls, theme events, the command list
+- `sessions.rs`: terminal processes (portable-pty / ConPTY), streaming UTF-8
+  output, killing the whole process tree on close
+- `profiles.rs`: the program each session starts, UTF-8 consoles, argument and
+  command parsing, adding `--settings` for Claude Code hooks
+- `detect.rs`: finds the AI CLIs installed on PATH and in installer folders, in
+  parallel
+- `hooks.rs`: Claude Code status hooks — one generated settings file and state
+  file per session, with a background watcher that emits state changes
+- `git.rs`: worktrees for agents, their changes and the full patch
+- `files.rs`: the editor's read and write (plain text, up to 2 MB)
+- `browser.rs`: the built-in browser — its own window with a toolbar webview and
+  a page webview, navigation history kept in Rust
+- `system.rs`: CPU, memory, uptime and host information
 
-Interface (`src/renderer/`): `index.html` and `styles.css`, plus `js/`:
+Interface (`ui/`):
 
-- `icons.js`: the drawn SVG icons (Lucide style) every button uses
-- `core.js`: shared namespace, settings and helpers (every other file adds to `window.Nexus`)
-- `theme.js`: dark / light themes: the Windows preference, per-theme terminal palettes
-- `settings.js`: the settings dialog — theme, text fix, input bar — opened by the gear in the top bar
-- `sessions.js`: start, fit and close terminals
-- `keys.js`: keyboard shortcuts
-- `view.js`: tabs, split panes and the switch between terminal and room
-- `agents.js`: working, needs input, idle and exited states
-- `room.js`: Agent Room cards and broadcast
-- `browser.js`: built-in browser
-- `status.js`: system status
-- `clis-detect.js`: the AI agents found on PATH, as sidebar buttons
-- `composer.js`: the input bar that sends Persian or English text into a session
-- `worktrees.js`: new worktree agents and refreshing their changes
-- `search.js`: Ctrl+Shift+F search inside the terminal scrollback
-- `ssh.js`: saved SSH connections, started through the Windows OpenSSH client
-- `diff.js`: a worktree agent's full patch
-- `editor.js`: a plain-text file editor
-- `persistence.js`: restores the session list and pane layout on the next start
-- `app.js`: wiring and start
+- `index.html`, `styles.css`: the main window (sidebar, tabs, split panes, room,
+  editor, dialogs)
+- `browser.html`, `browser.css`, `home.html`, `home.css`: the built-in browser's
+  toolbar and home page
+- `js/`: the interface modules (core helpers and inline SVG icons, theme, RTL
+  shaping, sessions, panes, room, agents, composer, search, editor, browser,
+  status, CLIs, worktrees, SSH, diff, settings, shortcuts, persistence, app)
+- `vendor/`: xterm.js, addon-fit and addon-search (MIT)
 
 ## Features
 
-- Sessions: PowerShell, Command Prompt and WSL, plus every AI CLI found on PATH (Claude Code,
-  Codex, Gemini CLI, Qwen Code, OpenCode, Crush, Aider, Goose, Amp, Copilot CLI, Cursor Agent)
-  listed automatically under "AI agents". "+ Add CLI" runs anything else by command.
-  An AI agent starts through PowerShell, so .cmd and .ps1 shims and aliases resolve the
-  same way they do when you type the command yourself, and a CLI that is installed but
-  missing from the app's PATH is looked up in the folders installers use
-  (~/.local/bin and %APPDATA%\npm) and started by its full path.
-- Input bar: the field above the terminal accepts Persian and English as normal text and sends
-  it into the active session as a UTF-8 paste, then Enter. This is the reliable way to type a
-  Persian prompt into a terminal UI: the browser shapes the text, the terminal only forwards it.
-  Enter sends, Shift+Enter adds a line, and the keyboard button in the top bar hides the bar.
-- Built-in browser: "Browser" opens its own window with a toolbar (back, forward, reload,
-  home, address, close). Its first page is the app's own home — a Google search box and
-  quick links from `home.html` — and it keeps its own session (cookies and logins). The
-  window is driven by the main process with a WebContentsView, so it renders reliably;
-  links that want their own window go to the system browser.
-- Worktree agents: "New agent in worktree" gives an agent its own branch (`nexus/NAME`) and
-  folder next to the repository, so agents never edit the same files. Its card shows the
-  changes against its last commit, refreshed every 5 seconds. Git must be installed and on PATH.
-  Worktrees stay on disk after an agent closes; remove them with `git worktree remove`.
-- Agent Room: every session as a card with its live terminal, a status and a footer
-  (prompts sent, time of last output):
-  - Working, Needs input, Idle, Exited
-- Exact status for Claude Code: sessions run claude --settings with a generated settings file
-  whose hooks write the real state (UserPromptSubmit and tool events are "Working", Stop is
-  "Idle", Notification and PermissionRequest are "Needs input", SessionEnd is "Exited"). The
-  user's own settings are untouched; node only needs to be on PATH for the hook to run.
-  "Agent status: hooks" in the sidebar turns this off, and the status then comes from the
-  last lines of the terminal, as it does for every other CLI.
-- Room header: counts per status, Select all, Stop selected (sends Ctrl+C to checked agents)
-- Broadcast bar: one prompt to every checked agent. Enter sends, Shift+Enter adds a line,
-  Up recalls earlier prompts. Multi-line prompts are sent as a paste.
-- Expand any card to see it full size; "All agents" returns to the grid.
-- Desktop notifications when an agent needs input or ends while the window is in the background.
-- Persian and other right-to-left text: prompt fields follow the direction of the text,
-  the console runs in UTF-8 (code page 65001), and the Persian keyboard works in the prompt field.
-- Persian and Arabic output is shaped and ordered: `rtl.js` rewrites the stream before it
-  reaches the terminal, so Persian words come out joined and read right to left, mixed with
-  English lines that stay untouched. Marks that lead a line — the ❯ of a TUI prompt, a shell
-  prompt — keep their place on the left; only the Persian after them is reordered. The ⇆
-  button in the top bar turns the fix off, for the rare full-screen program that draws its
-  own frames.
-- Split panes: each pane header has split-right and split-down buttons, or Ctrl+Shift+ArrowRight / Ctrl+Shift+ArrowDown. Dividers drag to resize; the layout is restored on the next start.
-- Find in terminal: Ctrl+Shift+F searches the whole scrollback of the active terminal, with a match counter.
-- SSH: "+ Add SSH" saves a connection (host, user, port, key). Starting one runs the Windows OpenSSH client in a tab. Credentials stay in your key file or ssh-agent; none are stored.
-- Editor: "Editor" opens a side panel (like the browser) for reading and saving plain-text
-  files up to 2 MB; it can stay open next to a terminal while an agent works.
-- System status: host, CPU, memory and uptime
-- The built-in browser runs in a `<webview>`, so the app window itself is not sandboxed
-  (Node stays out of the renderer and pages in the webview stay sandboxed and isolated).
-- Themes: Settings (the gear in the top bar) has the theme choice — System follows the
-  Windows dark or light setting, or Dark and Light can be forced. Terminal colours are a
-  tuned pair per theme, not a swap of the UI surfaces, and the window caption follows the
-  Windows theme live.
-- Icons: the interface uses Font Awesome Free icons. The app icon is `assets/icon.png` when
-  that artwork is there, otherwise it is rendered from a vector drawing (a dark tile with a
-  neon purple-to-blue "N" and a terminal prompt) by `scripts/make-icon.js` with sharp. Either
-  way one `build/icon.ico` goes to the portable exe, the installed app and `win-unpacked`,
-  plus the taskbar and the window, and the same artwork is drawn onto the NSIS installer's
-  sidebar screens.
-- Session names stay dense: when "PowerShell 2" of two open sessions closes, the remaining
-  one becomes "PowerShell 1"; names the user chose (worktree agents, SSH labels) are untouched.
+- **Sessions**: PowerShell, Command Prompt and WSL, plus every AI CLI found on
+  PATH (Claude Code, Codex, Gemini CLI, Qwen Code, OpenCode, Crush, Aider, Goose,
+  Amp, Copilot CLI, Cursor Agent) listed automatically under "AI agents". Add
+  anything else with "+ Add CLI". AI agents start through PowerShell so `.cmd`
+  and `.ps1` shims and aliases resolve the same way they do when typed by hand.
+- **Input bar**: the field above the terminal accepts Persian and English as
+  normal text and sends it into the active session as a UTF-8 paste, then Enter.
+  Enter sends, Shift+Enter adds a line, Up/Down recalls history. The keyboard
+  button in the top bar hides the bar.
+- **Split panes**: split right or down from the pane header or with
+  Ctrl+Shift+ArrowRight / ArrowDown; dividers drag to resize and the layout is
+  restored on the next start. Closing a session collapses its pane.
+- **Agent Room**: every session as a card with its live terminal, a status
+  (Working, Needs input, Idle, Exited), prompts sent and last output. One prompt
+  can be broadcast to every checked agent. Cards expand to full size. Stop
+  selected sends Ctrl+C.
+- **Exact status for Claude Code**: sessions run `claude --settings` with a
+  generated settings file whose hooks write the real state. The user's own
+  settings are never touched. "Claude status hooks" in the sidebar turns this off.
+- **Worktree agents**: "New agent in worktree" gives an agent its own branch
+  (`nexus/NAME`) and folder next to the repository, so agents never edit the same
+  files. Cards show the changes against the last commit and the full patch.
+- **Built-in browser**: its own window with back, forward, reload, home, address
+  and close. Its first page is a home page with a search box and quick links. The
+  page webview is outside every Tauri capability, so pages never get the IPC
+  bridge.
+- **Editor**: a side panel for reading and saving plain-text files up to 2 MB,
+  with unsaved-change indicator and Ctrl+S.
+- **SSH**: saved connections started through the Windows OpenSSH client.
+  Credentials stay in ssh-agent or the key file.
+- **Persian and right-to-left text**: output is shaped and ordered before it
+  reaches the terminal; the ⇆ button in the top bar (and a checkbox in Settings)
+  turns it off for full-screen programs that draw their own frames. Copied text
+  is converted back to logical order and search shapes its query to match.
+- **Themes**: System, Dark and Light, with tuned terminal palettes per theme.
+  The window is undecorated and draws its own controls in the top bar.
+- **System status**: host, CPU, memory and uptime.
+- **Notifications**: a desktop notification when an agent needs input or ends
+  while the window is in the background.
 
-## What "stable" means here
+## Problems fixed in the rewrite
 
-Every push to `main` is checked on GitHub against this list:
+Logical:
 
-- The syntax of every source file parses, the packaged Windows build succeeds, and the
-  prebuilt terminal module is present.
-- The split-pane layout is depth-limited and self-pruning, so a corrupted or restored
-  layout can never hang the interface or blank the window; anything that cannot be
-  decoded or rendered falls back to a single pane.
-- Closing a session kills its process (also on quit), disposes its terminal and clears
-  its timers, so nothing stays behind in memory.
-- Every request from the interface is validated in the main process; commands are
-  length-limited and run without a shell reading them; no secrets are stored.
-- The settings, theme and session list survive a restart; a failed restore degrades to a
-  fresh layout instead of failing the start.
-- Layout: the sidebar collapses on a wide window and becomes a drawer below 980px; the room
-  grid, dialogs, find bar and terminal panes reflow down to 760px without clipping.
+- Claude Code hooks now use the hook schema Claude Code actually reads (one
+  command string per hook, run through a generated `hook.js`), and the
+  `--settings` flag is passed as a real argument instead of being glued into a
+  quoted string. Hook state no longer expires after 30 seconds, so long-running
+  tools stop flipping to "Idle".
+- Output is decoded with a streaming UTF-8 decoder: a Persian character split
+  across two reads is no longer mangled.
+- Closing a session kills the whole process tree on Windows, not only the shell
+  that was started.
+- Sending a prompt and submitting it is queued per session, so paste and Enter
+  from two prompts can never interleave.
+- CLI detection runs in parallel (11 sequential 4-second timeouts are gone) and
+  looks for `node` too, so hooks work when the app's PATH differs from the
+  shell's.
+- `renumber` only touches auto-generated names; a user-chosen name ending in a
+  number ("server 2", "fix-2") is left alone.
+- The find counter works again (the old callback called an undefined `$`), find
+  works on exited sessions, and opening a dialog no longer closes it.
+- Enter in the Add CLI and Add SSH dialogs now submits the form instead of
+  triggering the first (Cancel) button.
+- The hooks toggle is shown for Claude Code found by full path (checked by id,
+  not by command string).
+- SSH fields are validated and quoted, and worktree commands can be longer than
+  300 characters.
+- Worktrees with no commits yet report their files instead of "changes
+  unavailable"; pane sizes from a corrupted layout are clamped.
+- The browser's sidebar button now really closes the browser, and the toolbar
+  follows the app theme.
 
-## Run it from source
+Visual:
 
-1. Install Node.js 20 or newer. Visual Studio Build Tools are not needed: node-pty 1.1
-   ships ready-built Windows binaries (Node-API), so nothing is compiled on install.
-2. Install the Claude Code CLI (`claude`) so the Claude Code session can start it.
-3. In this folder:
+- Disabled primary buttons stay readable (the old stylesheet removed the accent
+  background, leaving dark ink on a dark panel).
+- The top bar has the Persian ⇆ toggle and the input-bar keyboard toggle the
+  README promised; the settings theme control uses the same segmented style as
+  the rest of the app.
+- Inline SVG icons replace the icon font, so the remove buttons of the CLI and
+  SSH lists show an × instead of a square.
+- The find bar sits below the pane header instead of covering its buttons.
+- Room cards and panes no longer re-run the entry animation on every render,
+  which removed the flicker when switching views or splitting.
+- The browser toolbar has dark and light colours that follow the app theme, and
+  the home page opens `localhost` over http instead of https.
+- Responsive layout: the sidebar becomes a drawer under 980px, the room and
+  dialogs reflow under 760px, and the pane folder label hides when space is tight.
 
-   ```sh
-   npm install
-   npm start
-   ```
+## Build
 
-## Build the Windows installer
+Requirements: Rust (stable), Windows 10/11 with the WebView2 runtime (included
+in Windows 11), and Git on PATH for worktree agents.
 
-Running `npm run build` writes three outputs to `dist/`:
+```sh
+cargo build --release --manifest-path src-tauri/Cargo.toml
+```
 
-- `NexusTerminal.exe`: a portable single file. Put it anywhere and run it, no install.
-- `Nexus Terminal Setup 1.0.0.exe`: an installer with a Start menu entry and an uninstaller.
-- `win-unpacked/`: the app as a folder with `Nexus Terminal.exe` inside. Add this folder to the Windows PATH if you want to start it from any terminal.
+The executable is `src-tauri/target/release/nexus-terminal.exe` (portable; it
+embeds the UI and its icon). `build.rs` generates the PNG and ICO icon set from
+`assets/icon.png`, so no binary icon files live in the repository.
 
-In GitHub, the workflow `Build Windows` runs on every push to `main` and uploads the
-portable exe, the installer and the `win-unpacked` folder as one artifact of the run.
+For the NSIS installer:
 
+```sh
+cargo install tauri-cli --version "^2" --locked
+cd src-tauri
+cargo tauri build --bundles nsis
+```
+
+The GitHub workflow `Build Windows` runs on every push to `main` and uploads
+both the portable executable and the installer as artifacts of the run.
 
 ## Shortcuts
 
@@ -162,16 +163,18 @@ portable exe, the installer and the `win-unpacked` folder as one artifact of the
 - Ctrl+Shift+F: find in the active terminal
 - Ctrl+Shift+ArrowRight / ArrowDown: split the active pane right / down
 - Ctrl+Shift+C or Ctrl+C with a selection: copy
-- Ctrl+V: paste
+- Ctrl+V / Ctrl+Shift+V: paste
+- Ctrl+S in the editor: save
 
 ## Notes
 
-- Sessions run as your Windows user with full access to your files, the same as a terminal you open yourself.
-- Some sites refuse to load in the built-in browser; use a normal browser for those.
-- Closing a session removes its pane and collapses the split, so no empty space stays behind.
-  Every render also prunes stray empty panes, so they can never pile up. A pane split on
-  purpose keeps its "New PowerShell" placeholder until a session fills it, and its × removes it.
-- Persian and Arabic output is shaped and ordered by `rtl.js` before it reaches the terminal;
-  the ⇆ button in the top bar turns it off. A Persian word split across a redraw of a
-  full-screen program (Claude Code and other TUIs) may still come out wrong — the toggle is there for that.
-- Session restore starts fresh shells, not the old running processes. Worktree agents are re-created in the same folder, but their command has to be started again.
+- Sessions run as your Windows user with full access to your files, the same as
+  a terminal you open yourself.
+- Session restore starts fresh shells, not the old running processes.
+- Copying text out of a terminal converts shaped Persian back to base letters
+  and reverses lines that were laid out right to left; in a mixed line that
+  starts left to right, only the Persian runs are reversed back. Inside a
+  full-screen TUI a Persian word split across a redraw may still come out out of
+  order — the toggle exists for that case.
+- Some sites refuse to load in the built-in browser; use a normal browser for
+  those.

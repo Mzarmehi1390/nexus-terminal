@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en" dir="ltr" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="color-scheme" content="dark light">
+  <title>Nexus Terminal</title>
+  <script src="js/boot.js"></script>
+  <link rel="stylesheet" href="vendor/xterm.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body data-side="open" data-view="term" data-composer="on">
+  <div id="app">
+    <aside id="sidebar" aria-label="Sessions and views">
+      <div class="brand-row" id="brand-row">
+        <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Nexus Terminal</div>
+        <button class="icon" id="collapse-side" data-icon="panel-close" title="Hide the sidebar" aria-label="Hide the sidebar"></button>
+      </div>
+      <div class="side-scroll">
+        <div class="group-label">Start</div>
+        <button class="side-btn" data-new="powershell" data-icon-before="terminal">PowerShell</button>
+        <button class="side-btn" data-new="cmd" data-icon-before="terminal">Command Prompt</button>
+        <button class="side-btn" data-new="wsl" data-icon-before="terminal">WSL</button>
+
+        <div class="group-label">AI agents</div>
+        <div id="ai-list"></div>
+        <p id="ai-hint" class="hint" hidden>No AI CLI found on PATH. Add yours with "+ Add CLI" below.</p>
+
+        <div class="group-label">Your CLIs</div>
+        <div id="clis"></div>
+        <button class="side-btn" id="add-cli" data-icon-before="plus">Add CLI</button>
+        <button class="side-btn" id="add-wt" data-icon-before="git-branch">New agent in worktree</button>
+
+        <div class="group-label">SSH</div>
+        <div id="ssh-list"></div>
+        <button class="side-btn" id="add-ssh" data-icon-before="plus">Add SSH</button>
+
+        <div class="group-label">Views</div>
+        <button class="side-btn" id="go-room" data-icon-before="users">Agent Room</button>
+        <button class="side-btn" id="go-editor" data-icon-before="file-text">Editor</button>
+        <button class="side-btn" id="toggle-browser" data-icon-before="globe">Browser</button>
+      </div>
+      <div class="side-foot">
+        <button class="side-btn" id="go-hooks">Claude status hooks: on</button>
+        <div id="status" aria-live="off"></div>
+      </div>
+    </aside>
+    <div id="side-backdrop" hidden></div>
+
+    <main>
+      <header id="topbar">
+        <button class="icon" id="open-side" data-icon="menu" title="Show the sidebar" aria-label="Show the sidebar"></button>
+        <div id="tabs" role="tablist" aria-label="Sessions"></div>
+        <div class="spacer"></div>
+        <div class="segment" role="group" aria-label="View">
+          <button id="seg-term" class="on" type="button">Terminal</button>
+          <button id="seg-room" type="button">Room</button>
+        </div>
+        <button class="icon" id="toggle-rtl" data-icon="swap" title="Persian text shaping" aria-label="Toggle Persian text shaping" aria-pressed="true"></button>
+        <button class="icon" id="toggle-composer" data-icon="keyboard" title="Toggle the input bar" aria-label="Toggle the input bar" aria-pressed="true"></button>
+        <button class="icon" id="btn-settings" data-icon="settings" title="Settings" aria-label="Settings"></button>
+        <div class="win-controls">
+          <button class="win-btn" id="win-min" data-icon="minus" title="Minimize" aria-label="Minimize"></button>
+          <button class="win-btn" id="win-max" data-icon="maximize" title="Maximize" aria-label="Maximize"></button>
+          <button class="win-btn close" id="win-close" data-icon="x" title="Close" aria-label="Close"></button>
+        </div>
+      </header>
+
+      <div id="workspace">
+        <div id="stage">
+          <div id="empty">
+            <div class="empty-mark" aria-hidden="true"></div>
+            <p class="empty-title">No sessions yet</p>
+            <p class="muted">Start an AI agent or a shell from the sidebar.</p>
+            <p class="muted empty-keys"><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>T</kbd> opens PowerShell · <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>A</kbd> opens the Agent Room</p>
+          </div>
+          <div id="term-host"></div>
+
+          <section id="room" hidden>
+            <div id="room-head">
+              <div class="room-title">Agent Room</div>
+              <div id="room-stats" class="muted"></div>
+              <div class="spacer"></div>
+              <button id="btn-back" type="button" hidden>All agents</button>
+              <button id="btn-select" type="button">Select all</button>
+              <button id="btn-stop" type="button">Stop selected</button>
+            </div>
+            <div id="room-grid"></div>
+            <form id="broadcast" autocomplete="off">
+              <div id="target" class="muted"></div>
+              <div class="compose">
+                <textarea id="prompt" rows="1" dir="auto" spellcheck="false"
+                  placeholder="Prompt for the selected agents. Enter sends, Shift+Enter adds a line, Up recalls the last one."></textarea>
+                <button id="send" type="submit" class="primary" disabled>Send</button>
+              </div>
+            </form>
+          </section>
+
+          <div id="findbar" hidden>
+            <input id="find-input" placeholder="Find in terminal" dir="auto" spellcheck="false" aria-label="Find in terminal">
+            <span id="find-count" class="muted" aria-live="polite"></span>
+            <button class="icon" id="find-prev" data-icon="chevron-up" title="Previous match" aria-label="Previous match"></button>
+            <button class="icon" id="find-next" data-icon="chevron-down" title="Next match" aria-label="Next match"></button>
+            <button class="icon" id="find-close" data-icon="x" title="Close find" aria-label="Close find"></button>
+          </div>
+
+          <form id="composer" autocomplete="off">
+            <textarea id="composer-input" rows="1" dir="auto" spellcheck="false" autocapitalize="off" autocorrect="off"
+              placeholder="Type here and press Enter — Persian and English go in correctly."></textarea>
+            <button id="composer-send" type="submit" class="primary" disabled>Send</button>
+          </form>
+        </div>
+
+        <section id="editor" hidden aria-label="Editor">
+          <div id="editor-bar">
+            <input id="ed-path" dir="ltr" placeholder="Full path, e.g. C:\Projects\my-app\src\main.js" spellcheck="false" aria-label="File path">
+            <button class="icon" id="ed-open" data-icon="folder-open" title="Open" aria-label="Open"></button>
+            <button class="icon" id="ed-save" data-icon="save" title="Save (Ctrl+S)" aria-label="Save"></button>
+            <button class="icon" id="ed-close" data-icon="x" title="Close the editor" aria-label="Close the editor"></button>
+          </div>
+          <div id="ed-status" class="muted">Enter a path and press Open. Only plain text up to 2 MB.</div>
+          <textarea id="ed-area" dir="ltr" spellcheck="false" autocapitalize="off" autocorrect="off" aria-label="File contents"></textarea>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <dialog id="wt-dialog">
+    <form id="wt-form" autocomplete="off">
+      <h2>New agent in a worktree</h2>
+      <label>Repository folder
+        <input id="wt-repo" dir="ltr" required spellcheck="false" placeholder="C:\Projects\my-app">
+      </label>
+      <label>Agent name
+        <input id="wt-name" dir="auto" required maxlength="40" pattern="[A-Za-z0-9_-]+" spellcheck="false" placeholder="fix-login">
+      </label>
+      <label>Command
+        <input id="wt-cli" dir="ltr" required maxlength="300" spellcheck="false" placeholder="claude, codex, gemini …">
+      </label>
+      <p class="muted">Creates branch <code>nexus/NAME</code> and a separate folder next to the repository, so agents do not write over each other.</p>
+      <p id="wt-error" class="error" role="alert"></p>
+      <menu>
+        <button type="button" id="wt-cancel">Cancel</button>
+        <button type="submit" class="primary">Create</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <dialog id="cli-dialog">
+    <form id="cli-form" autocomplete="off">
+      <h2>Add a CLI</h2>
+      <label>Name
+        <input id="cli-name" dir="auto" required maxlength="40" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Command
+        <input id="cli-command" dir="ltr" required maxlength="300" autocomplete="off" spellcheck="false" placeholder="for example: codex, gemini, aider">
+      </label>
+      <p class="muted">The command runs in a Windows console, so it must be on your PATH.</p>
+      <menu>
+        <button type="button" id="cli-cancel">Cancel</button>
+        <button type="submit" class="primary">Add</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <dialog id="ssh-dialog">
+    <form id="ssh-form" autocomplete="off">
+      <h2>Add an SSH connection</h2>
+      <label>Host
+        <input id="ssh-host" dir="ltr" required maxlength="200" spellcheck="false" placeholder="my-server.example.com">
+      </label>
+      <label>Name (optional)
+        <input id="ssh-name" dir="auto" maxlength="40" spellcheck="false" placeholder="my-server">
+      </label>
+      <label>User (optional)
+        <input id="ssh-user" dir="ltr" maxlength="100" spellcheck="false" placeholder="root">
+      </label>
+      <label>Port
+        <input id="ssh-port" dir="ltr" type="number" min="1" max="65535" value="22" spellcheck="false">
+      </label>
+      <label>Private key file (optional)
+        <input id="ssh-key" dir="ltr" maxlength="300" spellcheck="false" placeholder="C:\Users\me\.ssh\id_ed25519">
+      </label>
+      <p class="muted">Uses the OpenSSH client included with Windows. Credentials stay in your ssh-agent or your key file.</p>
+      <menu>
+        <button type="button" id="ssh-cancel">Cancel</button>
+        <button type="submit" class="primary">Add</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <dialog id="diff-dialog">
+    <form method="dialog">
+      <div class="diff-head">
+        <h2 id="diff-title">Changes</h2>
+        <menu>
+          <button type="button" id="diff-copy">Copy patch</button>
+          <button type="submit" value="cancel" id="diff-close" class="primary">Close</button>
+        </menu>
+      </div>
+      <pre id="diff-pre" dir="ltr"></pre>
+    </form>
+  </dialog>
+
+  <dialog id="settings-dialog">
+    <form id="settings-form" autocomplete="off">
+      <h2>Settings</h2>
+      <div class="set-group">
+        <div class="set-label">Theme</div>
+        <div class="segment" role="group" aria-label="Theme" id="theme-choices">
+          <button type="button" data-theme-choice="system">System</button>
+          <button type="button" data-theme-choice="dark">Dark</button>
+          <button type="button" data-theme-choice="light">Light</button>
+        </div>
+        <p class="muted">System follows the Windows dark or light setting.</p>
+      </div>
+      <label class="set-check">
+        <input type="checkbox" id="set-rtl">
+        <span>Shape and order Persian and Arabic in terminals</span>
+      </label>
+      <label class="set-check">
+        <input type="checkbox" id="set-composer">
+        <span>Show the input bar above the terminal</span>
+      </label>
+      <menu>
+        <button type="button" id="settings-close" class="primary">Done</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <div id="pane-store" hidden></div>
+
+  <script src="vendor/xterm.js"></script>
+  <script src="vendor/addon-fit.js"></script>
+  <script src="vendor/addon-search.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/theme.js"></script>
+  <script src="js/rtl.js"></script>
+  <script src="js/sessions.js"></script>
+  <script src="js/keys.js"></script>
+  <script src="js/view.js"></script>
+  <script src="js/agents.js"></script>
+  <script src="js/room.js"></script>
+  <script src="js/browser.js"></script>
+  <script src="js/status.js"></script>
+  <script src="js/clis.js"></script>
+  <script src="js/worktrees.js"></script>
+  <script src="js/search.js"></script>
+  <script src="js/ssh.js"></script>
+  <script src="js/diff.js"></script>
+  <script src="js/editor.js"></script>
+  <script src="js/clis-detect.js"></script>
+  <script src="js/composer.js"></script>
+  <script src="js/settings.js"></script>
+  <script src="js/persistence.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

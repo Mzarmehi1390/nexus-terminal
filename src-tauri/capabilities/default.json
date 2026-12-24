@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Permissions for the main window and the built-in browser toolbar. The browser page webview is deliberately left out: it never gets the IPC bridge.",
+  "webviews": ["main", "browser-toolbar"],
+  "permissions": ["core:default"]
+}
