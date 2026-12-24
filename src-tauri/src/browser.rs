@@ -226,14 +226,15 @@ fn create(app: &AppHandle) -> Result<(), String> {
 
     let _ = window.show();
     let _ = page.set_focus();
-    push_state(&toolbar, {
+    let current_history = {
         let state = app.state::<BrowserState>();
         let guard = state.inner.lock().unwrap();
         (*guard)
             .as_ref()
             .map(|b| Arc::clone(&b.history))
             .unwrap_or_else(|| Arc::new(Mutex::new(History::new())))
-    });
+    };
+    push_state(&toolbar, &current_history);
     Ok(())
 }
 

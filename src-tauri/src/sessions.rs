@@ -11,7 +11,7 @@
 
 use crate::hooks::Hooks;
 use crate::profiles::{self, Spec};
-use portable_pty::{native_pty_system, ChildKiller, CommandBuilder, MasterPty, PtySize};
+use portable_pty::{native_pty_system, Child, ChildKiller, CommandBuilder, MasterPty, PtySize};
 use serde::Serialize;
 use std::collections::HashMap;
 use std::io::{Read, Write};
@@ -214,17 +214,16 @@ impl SessionManager {
             .get(id)
             .cloned()
             .ok_or_else(|| "Session is not running".to_string())?;
-        session
-            .master
-            .lock()
-            .unwrap()
+        let mut master = session.master.lock().unwrap();
+        let result = master
             .resize(PtySize {
                 rows: clamp_rows(rows),
                 cols: clamp_cols(cols),
                 pixel_width: 0,
                 pixel_height: 0,
             })
-            .map_err(|e| e.to_string())
+            .map_err(|e| e.to_string());
+        result
     }
 
     pub fn kill(&self, id: &str) {
@@ -233,7 +232,8 @@ impl SessionManager {
             return;
         };
         kill_tree(session.pid);
-        if let Ok(mut killer) = session.killer.lock() {
+        let killer = session.killer.lock();
+        if let Ok(mut killer) = killer {
             let _ = killer.kill();
         }
     }
