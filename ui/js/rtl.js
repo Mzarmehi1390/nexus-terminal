@@ -22,7 +22,7 @@
   // ------------------------------------------------------------------
 
   // RTL letters and signs, without the digit ranges (digits stay in place).
-  const RTL_RE = /[\u0590-\u05FF\u0600-\u065F\u066E-\u06D3\u06D5-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFBFF\uFE70-\uFEFC]/;
+  const RTL_RE = /[\u0590-\u05FF\u0600-\u065F\u066E-\u06D3\u06D5-\u06EF\u06FA-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFBFF\uFE70-\uFEFC]/;
   // Strong left-to-right: Latin, digits, Greek, Cyrillic, CJK and the Persian digits.
   const LTR_RE = /[0-9A-Za-z\u00C0-\u024F\u0370-\u04FF\u0660-\u0669\u06F0-\u06F9\u3040-\u30FF\u3400-\u4DBF\u4E00-\u9FFF]/;
 
@@ -119,6 +119,29 @@
     return !!f && f[0] !== 'n';
   }
 
+  // Splits a shaped string into clusters: each base glyph keeps the combining
+  // marks that follow it, so reversing a run for visual order never separates a
+  // letter from its harakat.
+  function clusters(str) {
+    const out = [];
+    for (const ch of Array.from(str)) {
+      const cp = ch.codePointAt(0);
+      if (isMark(cp) && out.length) out[out.length - 1] += ch;
+      else out.push(ch);
+    }
+    return out;
+  }
+
+  function reverseClusters(str) {
+    return clusters(str).reverse().join('');
+  }
+
+  // Tokenizes a run into maximal RTL-letter sequences, digit sequences and
+  // single other characters (spaces, punctuation), reusing the same ranges as
+  // RTL_RE. Digit sequences stay whole tokens so their order is never reversed.
+  const RTL_CLASS = '\\u0590-\\u05FF\\u0600-\\u065F\\u066E-\\u06D3\\u06D5-\\u06EF\\u06FA-\\u06FF\\u0750-\\u077F\\u08A0-\\u08FF\\uFB50-\\uFBFF\\uFE70-\\uFEFC';
+  const TOKEN_RE = new RegExp('[' + RTL_CLASS + ']+|[0-9\\u0660-\\u0669\\u06F0-\\u06F9]+|[\\s\\S]', 'gu');
+
   // The next code point from i that takes part in joining, skipping marks.
   function nextJoinCp(src, i) {
     while (i < src.length) {
@@ -214,9 +237,16 @@
     let out = '';
     for (const r of runs) {
       if (r.d !== 'R') { out += r.t; continue; }
-      // A reversed run reads right to left; whole numbers keep their inner order.
-      const tokens = r.t.match(/\d+(?:[.,:\/-]\d+)*|[\u0660-\u0669\u06F0-\u06F9]+|[\s\S]/gu) || Array.from(r.t);
-      out += shape(tokens.reverse().join(''));
+      // Shape every word in logical order first (joining depends on the logical
+      // neighbours: right-joining letters such as alef and dal only connect to
+      // the letter before them), then lay the shaped tokens out right to left.
+      // Shaping the already-reversed text — as the first version did — joined the
+      // wrong letters: "سلام" came out with meem joined to alef and seen detached.
+      const tokens = r.t.match(TOKEN_RE) || Array.from(r.t);
+      out += tokens
+        .reverse()
+        .map((tok) => (RTL_RE.test(tok) ? reverseClusters(shape(tok)) : tok))
+        .join('');
     }
     return out;
   }
@@ -297,36 +327,30 @@
   }
 
   // Turns terminal text the user copied (visual order, presentation forms) back
-  // into ordinary logical-order Persian/Arabic where the direction is clear.
+  // into ordinary logical-order Persian/Arabic. This is the exact inverse of
+  // toVisual for pure RTL and pure LTR paragraphs; the dominant script decides
+  // the paragraph direction for mixed lines.
   function copyToLogical(text) {
     if (!RTL_RE.test(text)) return text;
     return text.split('\n').map((line) => {
       if (!RTL_RE.test(line)) return line;
-      const chars = Array.from(unshape(line));
       let rtl = 0;
       let ltr = 0;
-      for (const ch of chars) {
+      for (const ch of Array.from(line)) {
         if (RTL_RE.test(ch)) rtl++;
         else if (LTR_RE.test(ch)) ltr++;
       }
-      const segments = [];
-      for (const ch of chars) {
-        const isRtl = RTL_RE.test(ch);
-        if (segments.length && segments[segments.length - 1].rtl === isRtl) {
-          segments[segments.length - 1].text += ch;
-        } else {
-          segments.push({ rtl: isRtl, text: ch });
-        }
-      }
-      const flip = (seg) => {
-        if (seg.rtl) seg.text = Array.from(seg.text).reverse().join('');
-        return seg.text;
-      };
-      if (rtl >= ltr && rtl > 0) {
-        // Mostly right-to-left: the line was laid out right to left.
-        return segments.reverse().map(flip).join('');
-      }
-      return segments.map(flip).join('');
+      const tokens = line.match(TOKEN_RE) || Array.from(line);
+      const rtlDominant = rtl >= ltr && rtl > 0;
+      const ordered = rtlDominant ? tokens.slice().reverse() : tokens;
+      return ordered
+        .map((tok) => {
+          if (!RTL_RE.test(tok)) return tok;
+          // Reverse the glyph clusters back to logical order, then map the
+          // presentation forms to their base letters.
+          return unshape(reverseClusters(tok));
+        })
+        .join('');
     }).join('\n');
   }
 
