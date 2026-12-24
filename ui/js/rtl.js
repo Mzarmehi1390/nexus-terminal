@@ -232,7 +232,15 @@
       if (runs.length && runs[runs.length - 1].d === eff[i]) runs[runs.length - 1].t += chars[i];
       else runs.push({ d: eff[i], t: chars[i] });
     }
-    if (base === 'R') runs.reverse();
+    if (base === 'R') {
+      runs.reverse();
+      // Neutral runs (spaces and punctuation between an RTL word and a number
+      // or Latin word) mirror along with the paragraph, so "نتیجه: 42" keeps
+      // the colon next to the word it belongs to.
+      for (const r of runs) {
+        if (r.d === 'N') r.t = Array.from(r.t).reverse().join('');
+      }
+    }
 
     let out = '';
     for (const r of runs) {
