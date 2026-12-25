@@ -258,7 +258,7 @@
       }
 
       // Error message header used by Node and test runners.
-      if (/^(?:Uncaught\s+)?[A-Za-z_][A-Za-z0-9_.]*(?:Error|Exception)(?:\s*\[[^\]]+\])?:/.test(trimmed)
+      if (/^(?:Uncaught\s+)?(?:[A-Za-z_][A-Za-z0-9_.]*)?(?:Error|Exception)(?:\s*\[[^\]]+\])?:/.test(trimmed)
         || /^AssertionError\b/.test(trimmed)) {
         lastErrorLine = trimmed.slice(0, MAX_ERROR_MESSAGE);
         pendingPython = null;
