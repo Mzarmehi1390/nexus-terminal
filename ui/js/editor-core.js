@@ -370,6 +370,359 @@
     return (base + separator + snippet).slice(0, maxLen);
   }
 
+  // ---------------------------------------------------------------------------
+  // Language server helpers (pure: safe to test without the bridge)
+  // ---------------------------------------------------------------------------
+
+  const JS_TS_EXTS = new Set(['js', 'mjs', 'cjs', 'jsx', 'ts', 'tsx', 'mts', 'cts']);
+  const COMPLETION_KINDS = {
+    1: 'Text', 2: 'Method', 3: 'Function', 4: 'Constructor', 5: 'Field', 6: 'Variable',
+    7: 'Class', 8: 'Interface', 9: 'Module', 10: 'Property', 11: 'Unit', 12: 'Value',
+    13: 'Enum', 14: 'Keyword', 15: 'Snippet', 16: 'Color', 17: 'File', 18: 'Reference',
+    19: 'Folder', 20: 'Enum member', 21: 'Constant', 22: 'Struct', 23: 'Event',
+    24: 'Operator', 25: 'Type parameter',
+  };
+
+  function lspLanguageForPath(path) {
+    const ext = extOf(path);
+    if (ext === 'rs') return 'rust';
+    if (JS_TS_EXTS.has(ext)) return 'typescript';
+    return null;
+  }
+
+  function lspLanguageIdForPath(path) {
+    const ext = extOf(path);
+    if (ext === 'rs') return 'rust';
+    if (ext === 'tsx') return 'typescriptreact';
+    if (ext === 'jsx') return 'javascriptreact';
+    if (ext === 'ts' || ext === 'mts' || ext === 'cts') return 'typescript';
+    if (JS_TS_EXTS.has(ext)) return 'javascript';
+    return 'plaintext';
+  }
+
+  function lspServerName(language) {
+    if (language === 'rust') return 'rust-analyzer';
+    if (language === 'typescript') return 'typescript-language-server';
+    return '';
+  }
+
+  function completionKindLabel(kind) {
+    return COMPLETION_KINDS[Number(kind) || 0] || '';
+  }
+
+  function uriToPath(uri) {
+    const text = String(uri == null ? '' : uri);
+    if (!/^file:\/\//i.test(text)) return text;
+    let rest = text.slice(7);
+    const cut = rest.search(/[?#]/);
+    if (cut >= 0) rest = rest.slice(0, cut);
+    try {
+      rest = decodeURIComponent(rest);
+    } catch (err) {
+      // Leave malformed escapes as they came in.
+    }
+    if (/^\/[A-Za-z]:[\\/]/.test(rest)) rest = rest.slice(1);
+    else if (!rest.startsWith('/')) rest = '//' + rest;
+    return rest;
+  }
+
+  function normalizeLocations(result) {
+    const out = [];
+    const visit = (value) => {
+      if (!value || typeof value !== 'object') return;
+      if (Array.isArray(value)) {
+        for (const item of value) visit(item);
+        return;
+      }
+      if (value.location) {
+        visit(value.location);
+        return;
+      }
+      const uri = value.targetUri || value.uri;
+      const range = value.targetSelectionRange || value.targetRange || value.range;
+      if (!uri || !range || !range.start) return;
+      const line = Math.max(0, Math.floor(Number(range.start.line) || 0));
+      const character = Math.max(0, Math.floor(Number(range.start.character) || 0));
+      out.push({ uri: String(uri), path: uriToPath(uri), line, character });
+    };
+    visit(result);
+    const seen = new Set();
+    const unique = [];
+    for (const item of out) {
+      const key = item.uri + '|' + item.line + ':' + item.character;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      unique.push(item);
+    }
+    return unique;
+  }
+
+  const HTML_ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+
+  function escapeHtml(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, (ch) => HTML_ESCAPES[ch]);
+  }
+
+  function markdownInlineToHtml(text) {
+    const chunks = escapeHtml(text).split(/(`[^`\n]+`)/g);
+    return chunks.map((chunk) => {
+      if (chunk.length >= 2 && chunk.startsWith('`') && chunk.endsWith('`')) {
+        return '<code>' + chunk.slice(1, -1) + '</code>';
+      }
+      return chunk
+        .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
+        .replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
+        .replace(/\n/g, '<br>');
+    }).join('');
+  }
+
+  function markdownToHtml(text) {
+    const source = String(text == null ? '' : text);
+    const parts = [];
+    const fence = /```([^\n`]*)\n?([\s\S]*?)```/g;
+    let last = 0;
+    let match;
+    while ((match = fence.exec(source))) {
+      if (match.index > last) parts.push(markdownInlineToHtml(source.slice(last, match.index)));
+      const lang = match[1].trim().split(/\s+/)[0] || '';
+      parts.push('<pre class="lsp-code"' + (lang ? ' data-lang="' + escapeHtml(lang) + '"' : '') + '><code>'
+        + escapeHtml(match[2].replace(/\n$/, '')) + '</code></pre>');
+      last = fence.lastIndex;
+    }
+    if (last < source.length) parts.push(markdownInlineToHtml(source.slice(last)));
+    return parts.join('');
+  }
+
+  function normalizeHover(result) {
+    if (!result || typeof result !== 'object') return null;
+    const parts = [];
+    const add = (contents) => {
+      if (contents == null) return;
+      if (typeof contents === 'string') {
+        parts.push({ kind: 'markdown', value: contents });
+        return;
+      }
+      if (Array.isArray(contents)) {
+        for (const entry of contents) add(entry);
+        return;
+      }
+      if (typeof contents === 'object' && typeof contents.value === 'string') {
+        if (typeof contents.language === 'string' && contents.language) {
+          parts.push({ kind: 'code', value: contents.value });
+        } else {
+          parts.push({ kind: contents.kind === 'plaintext' ? 'plaintext' : 'markdown', value: contents.value });
+        }
+      }
+    };
+    add(result.contents);
+    if (!parts.length) return null;
+    let html = '';
+    let plain = '';
+    for (const part of parts) {
+      if (part.kind === 'code') {
+        html += '<pre class="lsp-code"><code>' + escapeHtml(part.value) + '</code></pre>';
+        plain += part.value + '\n';
+      } else if (part.kind === 'plaintext') {
+        html += '<pre class="lsp-plain">' + escapeHtml(part.value) + '</pre>';
+        plain += part.value + '\n';
+      } else {
+        html += markdownToHtml(part.value);
+        plain += part.value + '\n';
+      }
+    }
+    if (!html.trim()) return null;
+    return { html: html.trim(), text: plain.trim() };
+  }
+
+  function snippetToText(value) {
+    let out = String(value == null ? '' : value);
+    out = out.replace(/\$\{\d+\|([^,}]*)(?:,[^}]*)?\}/g, '$1');
+    out = out.replace(/\$\{\d+:([^}]*)\}/g, '$1');
+    out = out.replace(/\$\{\d+\}/g, '');
+    out = out.replace(/\$\d+/g, '');
+    out = out.replace(/\\([\\$}])/g, '$1');
+    return out;
+  }
+
+  function documentationText(doc) {
+    if (!doc) return '';
+    if (typeof doc === 'string') return doc;
+    if (typeof doc === 'object' && typeof doc.value === 'string') return doc.value;
+    return '';
+  }
+
+  function normalizeCompletions(result) {
+    const raw = Array.isArray(result)
+      ? result
+      : (result && Array.isArray(result.items) ? result.items : []);
+    const out = [];
+    for (const item of raw) {
+      if (!item || typeof item !== 'object') continue;
+      const label = typeof item.label === 'string' ? item.label : '';
+      if (!label) continue;
+      if (out.length >= 1000) break;
+      let insertText = typeof item.insertText === 'string' ? item.insertText : label;
+      let edit = null;
+      if (item.textEdit && typeof item.textEdit === 'object') {
+        const textEdit = item.textEdit;
+        if (typeof textEdit.newText === 'string') insertText = textEdit.newText;
+        const range = textEdit.range || textEdit.replace || textEdit.insert;
+        if (range && range.start && range.end) {
+          edit = {
+            range: {
+              start: {
+                line: Math.max(0, Math.floor(Number(range.start.line) || 0)),
+                character: Math.max(0, Math.floor(Number(range.start.character) || 0)),
+              },
+              end: {
+                line: Math.max(0, Math.floor(Number(range.end.line) || 0)),
+                character: Math.max(0, Math.floor(Number(range.end.character) || 0)),
+              },
+            },
+            newText: insertText,
+          };
+        }
+      }
+      if (Number(item.insertTextFormat) === 2 || insertText.includes('${') || /\$\d/.test(insertText)) {
+        insertText = snippetToText(insertText);
+        if (edit) edit.newText = insertText;
+      }
+      const detail = typeof item.detail === 'string'
+        ? item.detail
+        : (item.labelDetails && typeof item.labelDetails.description === 'string' ? item.labelDetails.description : '');
+      out.push({
+        label,
+        kind: Number(item.kind) || 0,
+        detail,
+        documentation: documentationText(item.documentation),
+        insertText,
+        filterText: typeof item.filterText === 'string' ? item.filterText : label,
+        sortText: typeof item.sortText === 'string' ? item.sortText : label,
+        edit,
+      });
+    }
+    out.sort((a, b) => String(a.sortText).localeCompare(String(b.sortText)) || a.label.localeCompare(b.label));
+    return out;
+  }
+
+  function normalizeDiagnostics(payload) {
+    const raw = Array.isArray(payload)
+      ? payload
+      : (payload && Array.isArray(payload.diagnostics) ? payload.diagnostics : []);
+    const uri = payload && typeof payload === 'object' && typeof payload.uri === 'string' ? payload.uri : '';
+    const path = uriToPath(uri);
+    const diagnostics = [];
+    for (const item of raw) {
+      if (!item || typeof item !== 'object') continue;
+      const range = item.range && typeof item.range === 'object' ? item.range : {};
+      const start = range.start || {};
+      const end = range.end || {};
+      const severity = Number(item.severity);
+      const code = item.code;
+      diagnostics.push({
+        uri,
+        path,
+        line: Math.max(0, Math.floor(Number(start.line) || 0)),
+        character: Math.max(0, Math.floor(Number(start.character) || 0)),
+        endLine: Math.max(0, Math.floor(Number(end.line) || 0)),
+        endCharacter: Math.max(0, Math.floor(Number(end.character) || 0)),
+        severity: severity >= 1 && severity <= 4 ? severity : 1,
+        message: typeof item.message === 'string' && item.message ? item.message : 'Problem reported',
+        source: typeof item.source === 'string' ? item.source : '',
+        code: typeof code === 'string' || typeof code === 'number' ? String(code) : '',
+      });
+    }
+    return { uri, path, diagnostics };
+  }
+
+  function normalizeTextEdits(result) {
+    if (!Array.isArray(result)) return [];
+    const edits = [];
+    for (const edit of result) {
+      if (!edit || typeof edit !== 'object' || !edit.range || edit.newText == null) continue;
+      const start = edit.range.start || {};
+      const end = edit.range.end || {};
+      edits.push({
+        range: {
+          start: {
+            line: Math.max(0, Math.floor(Number(start.line) || 0)),
+            character: Math.max(0, Math.floor(Number(start.character) || 0)),
+          },
+          end: {
+            line: Math.max(0, Math.floor(Number(end.line) || 0)),
+            character: Math.max(0, Math.floor(Number(end.character) || 0)),
+          },
+        },
+        newText: String(edit.newText),
+      });
+    }
+    return edits;
+  }
+
+  function workspaceEdits(edit) {
+    if (!edit || typeof edit !== 'object') return [];
+    const files = new Map();
+    const add = (uri, edits) => {
+      if (typeof uri !== 'string' || !uri) return;
+      const normalized = normalizeTextEdits(edits);
+      if (!normalized.length) return;
+      const path = uriToPath(uri);
+      const key = pathKey(path);
+      if (!files.has(key)) files.set(key, { uri, path, edits: [] });
+      files.get(key).edits.push(...normalized);
+    };
+    let fromDocumentChanges = false;
+    if (Array.isArray(edit.documentChanges)) {
+      for (const change of edit.documentChanges) {
+        if (change && change.textDocument && Array.isArray(change.edits)) {
+          add(change.textDocument.uri, change.edits);
+          fromDocumentChanges = true;
+        }
+      }
+    }
+    if (!fromDocumentChanges && edit.changes && typeof edit.changes === 'object') {
+      for (const [uri, edits] of Object.entries(edit.changes)) add(uri, edits);
+    }
+    return Array.from(files.values());
+  }
+
+  function lineStarts(text) {
+    const starts = [0];
+    for (let i = 0; i < text.length; i += 1) {
+      if (text.charCodeAt(i) === 10) starts.push(i + 1);
+    }
+    return starts;
+  }
+
+  function positionToOffset(text, starts, line, character) {
+    const lineIndex = Math.max(0, Math.min(starts.length - 1, Math.floor(Number(line) || 0)));
+    const start = starts[lineIndex];
+    let end = lineIndex + 1 < starts.length ? starts[lineIndex + 1] - 1 : text.length;
+    if (end > start && text.charCodeAt(end - 1) === 13) end -= 1;
+    return Math.min(end, start + Math.max(0, Math.floor(Number(character) || 0)));
+  }
+
+  function applyTextEdits(text, edits) {
+    const source = String(text == null ? '' : text);
+    const normalized = (Array.isArray(edits) ? edits : []).filter((edit) => edit && edit.range && edit.newText != null);
+    const ordered = normalized.slice().sort((a, b) => {
+      const aStart = a.range.start || {};
+      const bStart = b.range.start || {};
+      return (Number(bStart.line) || 0) - (Number(aStart.line) || 0)
+        || (Number(bStart.character) || 0) - (Number(aStart.character) || 0);
+    });
+    let output = source;
+    const starts = lineStarts(output);
+    for (const edit of ordered) {
+      const range = edit.range;
+      const from = positionToOffset(output, starts, range.start && range.start.line, range.start && range.start.character);
+      const to = positionToOffset(output, starts, range.end && range.end.line, range.end && range.end.character);
+      if (to < from) continue;
+      output = output.slice(0, from) + String(edit.newText) + output.slice(to);
+    }
+    return output;
+  }
+
   N.editorCore = {
     fileName,
     baseName,
@@ -392,5 +745,20 @@
     formatBytes,
     taskReference,
     appendTaskReference,
+    lspLanguageForPath,
+    lspLanguageIdForPath,
+    lspServerName,
+    completionKindLabel,
+    uriToPath,
+    normalizeLocations,
+    escapeHtml,
+    markdownToHtml,
+    normalizeHover,
+    snippetToText,
+    normalizeCompletions,
+    normalizeDiagnostics,
+    normalizeTextEdits,
+    workspaceEdits,
+    applyTextEdits,
   };
 })();

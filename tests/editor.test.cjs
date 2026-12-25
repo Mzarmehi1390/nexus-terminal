@@ -13,7 +13,7 @@ const coreSrc = readFileSync(path.join(ui, 'js/core.js'), 'utf8');
 const editorSrc = readFileSync(path.join(ui, 'js/editor.js'), 'utf8');
 
 test('interface scripts parse as valid JavaScript', () => {
-  const files = ['core.js', 'editor-core.js', 'editor.js', 'view.js', 'app.js', 'keys.js', 'board.js', 'plan.js'];
+  const files = ['core.js', 'editor-core.js', 'lsp.js', 'editor.js', 'view.js', 'app.js', 'keys.js', 'board.js', 'plan.js'];
   for (const name of files) {
     const source = readFileSync(path.join(ui, 'js', name), 'utf8');
     assert.doesNotThrow(() => new vm.Script(source, { filename: name }), name + ' should parse');
@@ -58,6 +58,12 @@ test('index.html has unique IDs and every editor ID selector exists', () => {
   assert.ok(ids.has('attach-dialog'));
   assert.ok(ids.has('edit-quick'));
   assert.ok(ids.has('task-files'));
+  assert.ok(ids.has('edit-bottom-pane'));
+  assert.ok(ids.has('edit-hover'));
+  assert.ok(ids.has('edit-complete'));
+  assert.ok(ids.has('edit-context'));
+  assert.ok(ids.has('edit-status-lsp'));
+  assert.ok(ids.has('rename-dialog'));
 });
 
 test('icons used by the editor and markup exist in core.js', () => {

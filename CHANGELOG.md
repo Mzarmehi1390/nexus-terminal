@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased — language intelligence (LSP)
+
+- Added a local Language Server Protocol backend in Rust for `rust-analyzer`
+  (Rust) and `typescript-language-server` (JavaScript/TypeScript) with stdio
+  JSON-RPC framing, request/response correlation, automatic server-request
+  replies, stderr capture and Tauri events for diagnostics and server exits.
+- Servers are resolved lazily only when a supported file is active (including
+  project-local npm installs and common Windows install folders) and are shut
+  down when no open tab uses them; app exit stops every remaining server.
+- Added editor integration: completion popup (Ctrl+Space and trigger characters),
+  hover documentation, go to definition, find references, rename symbol with a
+  dialog, document formatting delegated to the language server/project tool, and
+  inline diagnostics as wavy underlines with gutter markers.
+- Added a Problems panel with clickable errors and warnings that jump to the
+  exact file and line, and setup guide cards with install commands and Retry when
+  a language server is not installed; the editor stays fully usable without one.
+- Added pure helper tests for LSP paths, URI decoding, locations, hover
+  sanitization, completions, diagnostics, workspace edits and UTF-16 text edits,
+  plus Rust tests for framing, URIs, workspace roots and language IDs.
+
 ## Unreleased — multi-file project editor
 
 - Replaced the single-file editor panel with a full project editor view: lazy file

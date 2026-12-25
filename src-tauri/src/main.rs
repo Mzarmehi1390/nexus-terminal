@@ -5,6 +5,7 @@ mod detect;
 mod files;
 mod git;
 mod hooks;
+mod lsp;
 mod profiles;
 mod project;
 mod sessions;
@@ -199,6 +200,7 @@ fn main() {
         .manage(hooks::Hooks::new())
         .manage(system::Monitor::new())
         .manage(browser::BrowserState::default())
+        .manage(lsp::LspManager::new())
         .invoke_handler(tauri::generate_handler![
             pty_create,
             pty_write,
@@ -224,6 +226,19 @@ fn main() {
             files::editor_file_index,
             files::editor_search,
             files::editor_replace,
+            lsp::lsp_ensure,
+            lsp::lsp_open,
+            lsp::lsp_change,
+            lsp::lsp_save,
+            lsp::lsp_close,
+            lsp::lsp_files_changed,
+            lsp::lsp_complete,
+            lsp::lsp_hover,
+            lsp::lsp_definition,
+            lsp::lsp_references,
+            lsp::lsp_rename,
+            lsp::lsp_format,
+            lsp::lsp_shutdown,
             clip_read,
             clip_write,
             open_external,
@@ -269,6 +284,9 @@ fn main() {
             tauri::RunEvent::Exit | tauri::RunEvent::ExitRequested { .. } => {
                 if let Some(sessions) = app.try_state::<sessions::SessionManager>() {
                     sessions.kill_all();
+                }
+                if let Some(lsp) = app.try_state::<lsp::LspManager>() {
+                    lsp.shutdown_all();
                 }
             }
             _ => {}

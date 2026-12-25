@@ -24,6 +24,10 @@ Rust backend (`src-tauri/src/`):
 - `files.rs`: the editor's file service — UTF-8-safe chunked reads, page-by-page
   folder listing, quick-open index, project-wide search and replace, stat and
   atomic metadata for disk-change checks
+- `lsp.rs`: local Language Server Protocol support for Rust (`rust-analyzer`) and
+  JavaScript/TypeScript (`typescript-language-server`) over stdio JSON-RPC —
+  lazy server start and stop, document sync, completions, hover, definitions,
+  references, rename, formatting and published diagnostics
 - `browser.rs`: the built-in browser — its own window with a toolbar webview and
   a page webview, navigation history kept in Rust
 - `system.rs`: CPU, memory, uptime and host information
@@ -111,6 +115,19 @@ Interface (`ui/`):
   anything is overwritten or discarded. "Attach to task" adds the selected text
   (or current line), file path and line range straight to a project task's
   description and related files, either as a new task or an existing one.
+- **Language intelligence (LSP)**: Rust files use `rust-analyzer`; JavaScript and
+  TypeScript files use `typescript-language-server` from the project's
+  `node_modules` or the global npm folder. Servers start lazily only when a
+  supported file needs them and stop when the last tab using them closes. The
+  editor offers completion (Ctrl+Space and trigger characters such as `.`),
+  symbol hover on the mouse, go to definition (F12), find references (Shift+F12),
+  rename symbol (F2), document formatting (Shift+Alt+F, delegated to the
+  project's language tool via the server) and inline diagnostics. Errors and
+  warnings appear as wavy underlines with gutter markers and in the Problems
+  panel (Ctrl+Shift+M); clicking an entry jumps straight to its file and line.
+  If a server is not installed, a banner, the status-bar LSP button and the
+  Problems panel show setup steps with the exact commands, and the editor keeps
+  working normally.
 - **SSH**: saved connections started through the Windows OpenSSH client.
   Credentials stay in ssh-agent or the key file.
 - **Persian and right-to-left text**: output is shaped and ordered before it
@@ -214,6 +231,10 @@ both the portable executable and the installer as artifacts of the run.
   and Ctrl+Alt+Down add cursors on the line above or below; Esc returns to one
   cursor or closes find/quick open; Alt+Z toggles line wrapping; Ctrl+W closes the
   active tab; Ctrl+PageUp / Ctrl+PageDown switch tabs; Ctrl+/ toggles a comment
+- Language intelligence in the editor: Ctrl+Space suggests completions; F12 goes
+  to definition; Shift+F12 finds references; F2 renames the symbol; Shift+Alt+F
+  formats the document with the project language tool; Ctrl+Shift+M opens the
+  Problems panel; the same actions are in the editor's right-click menu
 
 ## Notes
 

@@ -42,8 +42,27 @@
     split: $('#edit-split'),
     direction: $('#edit-direction'),
     attach: $('#edit-attach'),
+    formatBtn: $('#edit-format'),
+    problemsBtn: $('#edit-problems'),
+    problemsCount: $('#edit-problems-count'),
     save: $('#edit-save'),
     saveAll: $('#edit-save-all'),
+    statusLsp: $('#edit-status-lsp'),
+    bottomPane: $('#edit-bottom-pane'),
+    bottomTitle: $('#edit-bottom-title'),
+    bottomCount: $('#edit-bottom-count'),
+    bottomBody: $('#edit-bottom-body'),
+    bottomClose: $('#edit-bottom-close'),
+    hover: $('#edit-hover'),
+    complete: $('#edit-complete'),
+    context: $('#edit-context'),
+    renameDialog: $('#rename-dialog'),
+    renameForm: $('#rename-form'),
+    renameNote: $('#rename-note'),
+    renameInput: $('#rename-input'),
+    renameError: $('#rename-error'),
+    renameCancel: $('#rename-cancel'),
+    renameConfirm: $('#rename-confirm'),
     banner: $('#edit-banner'),
     main: $('#editor-main'),
     treePane: $('#edit-tree-pane'),
@@ -152,6 +171,24 @@
     toastTimer: 0,
     sessionTimer: 0,
     findTimer: 0,
+    lsp: {
+      diagnostics: new Map(),
+      sessions: new Map(),
+      servers: new Map(),
+      serverPromises: new Map(),
+      problemsOpen: false,
+      bottomMode: 'problems',
+      locations: [],
+      locationsTitle: '',
+      hoverSeq: 0,
+      hoverTimer: 0,
+      completeSeq: 0,
+      completion: null,
+      completeTimer: 0,
+      context: false,
+      rename: null,
+      started: false,
+    },
   };
 
   function errText(err) {
@@ -231,6 +268,7 @@
       els.statusSize.textContent = '';
       updateSaveButtons();
       updateDirectionButton();
+      updateLspStatusUi();
       return;
     }
     let label = tab.rel || tab.name;
@@ -265,6 +303,7 @@
     els.statusDir.textContent = 'Direction ' + dir.toUpperCase() + (tab.direction === 'auto' ? ' (auto)' : '');
     updateSaveButtons();
     updateDirectionButton();
+    updateLspStatusUi();
   }
 
   function paintActivePane() {
@@ -383,7 +422,16 @@
       'Ctrl-PageUp': (cm) => cycleTab(cm, -1),
       'Ctrl-Tab': (cm) => cycleTab(cm, 1),
       'Shift-Ctrl-Tab': (cm) => cycleTab(cm, -1),
+      'Ctrl-Space': (cm) => triggerCompletionForCm(cm),
+      'F12': (cm) => goToDefinitionForCm(cm),
+      'Shift-F12': (cm) => findReferencesForCm(cm),
+      'F2': (cm) => openRenameForCm(cm),
+      'Shift-Alt-F': (cm) => formatForCm(cm),
+      'Ctrl-Shift-M': () => toggleProblems(),
       Esc: (cm) => {
+        if (state.lsp.completion) { hideCompletion(); return; }
+        if (state.lsp.context) { hideContextMenu(); return; }
+        if (els.hover && !els.hover.hidden) { hideHover(); return; }
         if (state.quick.open) { closeQuickOpen(); return; }
         if (state.find.open) { closeFind(); return; }
         if (cm.listSelections().length > 1) cm.execCommand('singleSelection');
@@ -417,7 +465,7 @@
       autoCloseBrackets: true,
       styleActiveLine: true,
       foldGutter: true,
-      gutters: ['CodeMirror-linenumbers', 'CodeMirror-foldgutter'],
+      gutters: ['CodeMirror-linenumbers', 'nexus-lsp-gutter', 'CodeMirror-foldgutter'],
       direction: 'ltr',
       rtlMoveVisually: true,
       viewportMargin: 12,
@@ -425,10 +473,11 @@
       extraKeys: makeKeymap(),
     });
     const cm = pane.cm;
-    cm.on('change', () => {
+    cm.on('change', (instance, change) => {
       const tab = state.docTabs.get(cm.getDoc());
       if (!tab) return;
       tab.rev += 1;
+      if (tab.lsp && tab.lsp.opened) scheduleLspChange(tab);
       if (tab.suppress) return;
       if (!tab.dirty && !tab.binary && !tab.error) {
         tab.dirty = true;
@@ -440,13 +489,32 @@
         saveSessionSoon();
       }
       if (state.find.open && pane.active === tab) scheduleFindCount();
+      hideHover();
+      if (state.lsp.completion && state.lsp.completion.tabKey === tab.key && pane.active === tab) {
+        scheduleCompletionRefresh(tab);
+      } else if (change && change.origin === '+input' && change.text
+          && change.text.length === 1 && change.text[0].length === 1
+          && LSP_TRIGGER_RE.test(change.text[0]) && pane.active === tab) {
+        scheduleAutoComplete(tab);
+      }
     });
     cm.on('cursorActivity', () => {
       if (state.activePane === pane.index && pane.active) updateStatus();
     });
+    cm.on('scroll', () => {
+      hideHover();
+      hideCompletion();
+      hideContextMenu();
+    });
     cm.on('focus', () => {
       if (state.activePane !== pane.index) setActivePane(pane.index);
     });
+    pane.bodyEl.addEventListener('mousemove', (event) => onEditorMouseMove(pane, event));
+    pane.bodyEl.addEventListener('mouseleave', () => {
+      clearHoverTimer();
+      scheduleHideHover(180);
+    });
+    pane.bodyEl.addEventListener('contextmenu', (event) => onEditorContextMenu(pane, event));
     node.addEventListener('mousedown', () => {
       if (state.activePane !== index) setActivePane(index);
     });
@@ -462,6 +530,7 @@
       if (pane) state.panes.push(pane);
     });
     attachEvents();
+    startLspEvents();
     paintActivePane();
     state.initialized = true;
     state.initializing = false;
@@ -555,6 +624,9 @@
 
   function showTabInPane(pane, tab) {
     if (!pane || !tab) return;
+    hideHover();
+    hideCompletion();
+    hideContextMenu();
     const cm = pane.cm;
     if (pane.active && pane.active !== tab) {
       const info = cm.getScrollInfo();
@@ -580,6 +652,7 @@
     paintTreeActive();
     if (state.find.open) scheduleFindCount();
     saveSessionSoon();
+    if (!state.restoring && !tab.loading) activateLspForTab(tab);
   }
 
   function activateTab(paneIndex, tab, focus) {
@@ -660,6 +733,9 @@
       suppress: 0,
       rev: 0,
       viewState: null,
+      lsp: null,
+      lspTimer: 0,
+      lspMarks: [],
     };
     state.files.set(key, tab);
     state.docTabs.set(doc, tab);
@@ -695,6 +771,7 @@
     }
     const index = pane.tabs.indexOf(tab);
     const wasActive = pane.active === tab;
+    closeTabLsp(tab);
     dropTabRecord(tab);
     if (wasActive) {
       const next = pane.tabs[index] || pane.tabs[index - 1] || null;
@@ -720,6 +797,7 @@
   function closeAllTabsSilent() {
     for (const pane of state.panes) {
       if (!pane) continue;
+      for (const tab of pane.tabs.slice()) closeTabLsp(tab);
       pane.tabs = [];
       pane.active = null;
       if (pane.cm) {
@@ -733,6 +811,19 @@
     state.files.clear();
     state.docTabs.clear();
     state.conflictTab = null;
+    for (const sessionId of Array.from(state.lsp.sessions.keys())) {
+      N.lsp.shutdown(sessionId).catch(() => {});
+    }
+    state.lsp.sessions.clear();
+    state.lsp.diagnostics.clear();
+    state.lsp.servers.clear();
+    state.lsp.serverPromises.clear();
+    hideHover();
+    hideCompletion();
+    hideContextMenu();
+    state.lsp.problemsOpen = false;
+    els.bottomPane.hidden = true;
+    updateProblemsUi();
     updateBanner();
     updateStatus();
   }
@@ -752,6 +843,7 @@
     const pane = state.panes[tab.pane];
     const active = !!(pane && pane.active === tab);
     const cursor = active ? pane.cm.getCursor() : null;
+    clearTabDiagnosticsMarks(tab);
     tab.suppress += 1;
     try {
       tab.doc.setValue(text || '');
@@ -808,7 +900,9 @@
       if (!tab.eof && pane && pane.active === tab) {
         setStatusMessage('Large file: showing the first ' + Core.formatBytes(tab.loaded) + '.', 'ok');
       }
+      applyTabDiagnostics(tab);
       saveSessionSoon();
+      if (pane && pane.active === tab && !state.restoring) activateLspForTab(tab);
     } catch (err) {
       tab.loading = false;
       tab.error = errText(err);
@@ -927,6 +1021,7 @@
       setStatusMessage('Saved ' + tab.rel, 'ok');
       refreshTabUi(tab);
       saveSessionSoon();
+      if (tab.lsp && tab.lsp.opened) syncLspNow(tab, true).catch(() => {});
     } catch (err) {
       setStatusMessage('Cannot save ' + tab.rel + ': ' + errText(err), 'error');
     } finally {
@@ -974,6 +1069,8 @@
       }
       refreshTabUi(tab);
       if (!opts.silent) setStatusMessage('Reloaded ' + tab.rel + ' from disk.', 'ok');
+      applyTabDiagnostics(tab);
+      if (tab.lsp && tab.lsp.opened) syncLspNow(tab, false).catch(() => {});
       saveSessionSoon();
       return true;
     } catch (err) {
@@ -1970,6 +2067,25 @@
         ],
       });
     }
+    const lspLanguage = tab.binary || tab.error ? null : Core.lspLanguageForPath(tab.path);
+    if (lspLanguage) {
+      const server = serverState(lspLanguage);
+      if (server && (server.status === 'unavailable' || server.status === 'error')) {
+        const name = Core.lspServerName(lspLanguage) || 'Language server';
+        const missing = server.status === 'unavailable'
+          && /not found|not installed|not available/i.test(server.message || '');
+        items.push({
+          text: server.status === 'unavailable'
+            ? (missing ? name + ' is not installed — language intelligence is off.' : name + ' could not start: ' + (server.message || 'unknown error'))
+            : name + ' stopped: ' + (server.message || 'unknown error'),
+          cls: server.status === 'error' ? 'error' : 'info',
+          actions: [
+            { label: 'Setup guide', primary: true, onClick: () => openProblemsPanel() },
+            { label: 'Retry', onClick: () => retryLsp(lspLanguage) },
+          ],
+        });
+      }
+    }
     if (!items.length) {
       els.banner.hidden = true;
       return;
@@ -2304,6 +2420,7 @@
       saveSession();
     }
     checkDiskChanges();
+    activateLspForTab(activeTab());
   }
 
   function applySplitUi() {
@@ -2435,8 +2552,13 @@
       } else if (key === 'h' && !inCm) {
         event.preventDefault();
         openFind(true);
+      } else if (key === 'm' && event.shiftKey && !inCm) {
+        event.preventDefault();
+        toggleProblems();
       }
     });
+
+    attachLspEvents();
 
     attachDividerDrag(els.treeDivider, (ev) => {
       const rect = els.main.getBoundingClientRect();
@@ -2637,6 +2759,1464 @@
   }
 
   // ---------------------------------------------------------------------------
+  // Language servers (LSP): lazy start, diagnostics, navigation, rename, format
+  // ---------------------------------------------------------------------------
+
+  const LSP_GUTTER = 'nexus-lsp-gutter';
+  const LSP_TRIGGER_RE = /[.:>\/'"@#]/;
+
+  function lspEditorKey(language) {
+    return language + '|' + Core.pathKey(state.root || '');
+  }
+
+  function activeLanguageForTab(tab) {
+    if (!tab || tab.loading || tab.binary || tab.error) return null;
+    return Core.lspLanguageForPath(tab.path);
+  }
+
+  function serverState(language) {
+    if (!language || !state.root) return null;
+    return state.lsp.servers.get(lspEditorKey(language)) || null;
+  }
+
+  function startLspEvents() {
+    if (state.lsp.started) return;
+    state.lsp.started = true;
+    N.lsp.onDiagnostics(handleLspDiagnostics);
+    N.lsp.onExit(handleLspExit);
+  }
+
+  function attachLspEvents() {
+    els.formatBtn.addEventListener('click', () => { formatActiveDocument().catch(() => {}); });
+    els.problemsBtn.addEventListener('click', () => toggleProblems());
+    els.bottomClose.addEventListener('click', () => closeBottomPanel());
+    els.statusLsp.addEventListener('click', () => {
+      if (els.bottomPane.hidden || state.lsp.bottomMode !== 'problems') openProblemsPanel();
+      else closeBottomPanel();
+    });
+    els.renameCancel.addEventListener('click', () => {
+      state.lsp.rename = null;
+      els.renameDialog.close();
+    });
+    els.renameDialog.addEventListener('close', () => { state.lsp.rename = null; });
+    els.renameForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      performRename(els.renameInput.value.trim()).catch(() => {});
+    });
+    els.renameInput.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        els.renameDialog.close();
+      }
+    });
+    els.hover.addEventListener('mouseenter', () => { clearHoverTimer(); });
+    els.hover.addEventListener('mouseleave', () => { scheduleHideHover(120); });
+    document.addEventListener('mousedown', (event) => {
+      if (!els.complete.hidden && !els.complete.contains(event.target)) hideCompletion();
+      if (state.lsp.context && !els.context.contains(event.target)) hideContextMenu();
+      if (!els.hover.hidden && !els.hover.contains(event.target)) hideHover();
+    }, true);
+    document.addEventListener('keydown', completionKeyHandler, true);
+    window.addEventListener('blur', () => {
+      hideHover();
+      hideCompletion();
+      hideContextMenu();
+    });
+  }
+
+  function diagnosticsSummary() {
+    let total = 0;
+    let errors = 0;
+    let warnings = 0;
+    for (const entry of state.lsp.diagnostics.values()) {
+      for (const diag of entry.items) {
+        total += 1;
+        if (diag.severity === 1) errors += 1;
+        else if (diag.severity === 2) warnings += 1;
+      }
+    }
+    return { total, errors, warnings };
+  }
+
+  function updateProblemsButton() {
+    if (!els.problemsBtn) return;
+    els.problemsBtn.setAttribute('aria-pressed', state.lsp.problemsOpen ? 'true' : 'false');
+    els.problemsBtn.classList.toggle('on', state.lsp.problemsOpen);
+    const summary = diagnosticsSummary();
+    if (summary.total > 0) {
+      els.problemsCount.textContent = String(summary.total);
+      els.problemsCount.hidden = false;
+      els.problemsCount.classList.toggle('has-errors', summary.errors > 0);
+    } else {
+      els.problemsCount.hidden = true;
+      els.problemsCount.textContent = '';
+      els.problemsCount.classList.remove('has-errors');
+    }
+  }
+
+  function updateLspStatusUi() {
+    const tab = activeTab();
+    const btn = els.statusLsp;
+    if (!btn) return;
+    const language = activeLanguageForTab(tab);
+    if (!language || !state.root) {
+      btn.hidden = true;
+      btn.textContent = '';
+      btn.className = 'ed-status-lsp';
+      els.formatBtn.disabled = true;
+      els.formatBtn.title = 'Format document with the project\'s language tool (Shift+Alt+F)';
+      updateProblemsButton();
+      return;
+    }
+    const server = serverState(language);
+    const name = Core.lspServerName(language) || 'Language server';
+    const shortName = language === 'rust' ? 'Rust' : 'TS/JS';
+    let label = 'LSP: ' + shortName;
+    let cls = 'ed-status-lsp';
+    let title = name + ' has not started yet';
+    if (tab.lsp && tab.lsp.opened) {
+      label += ' · ready';
+      cls += ' ok';
+      title = (tab.lsp.server || name) + ' is active for this file';
+    } else if (server && server.status === 'starting') {
+      label += ' · starting…';
+      cls += ' busy';
+      title = 'Starting ' + name + '…';
+    } else if (server && server.status === 'unavailable') {
+      label += ' · not installed';
+      cls += ' warn';
+      title = (server.message || name + ' is not installed') + ' — click for setup steps';
+    } else if (server && server.status === 'error') {
+      label += ' · stopped';
+      cls += ' bad';
+      title = server.message || (name + ' stopped');
+    } else if (server && server.status === 'ready') {
+      label += ' · waking…';
+      title = name + ' is ready';
+    }
+    btn.hidden = false;
+    btn.textContent = label;
+    btn.className = cls;
+    btn.title = title;
+    btn.setAttribute('aria-label', title);
+    els.formatBtn.disabled = false;
+    els.formatBtn.title = 'Format with ' + name + ' (Shift+Alt+F)';
+    updateProblemsButton();
+  }
+
+  function updateLspUi() {
+    updateStatus();
+    updateBanner();
+    updateProblemsUi();
+  }
+
+  function updateProblemsUi() {
+    updateProblemsButton();
+    if (state.lsp.problemsOpen) renderBottomPanel();
+    else els.bottomPane.hidden = true;
+  }
+
+  function ensureServer(language, file, opts = {}) {
+    if (!language || !state.root) return Promise.resolve(null);
+    const key = lspEditorKey(language);
+    if (opts.retry) state.lsp.servers.delete(key);
+    const existing = state.lsp.servers.get(key);
+    if (existing && !opts.retry) {
+      if (existing.status === 'ready' && existing.info && existing.info.session_id
+          && N.lsp.hasSession(existing.info.session_id)) {
+        return Promise.resolve(existing.info);
+      }
+      if (existing.status === 'unavailable') return Promise.resolve(existing.info);
+      if (existing.status === 'starting' && state.lsp.serverPromises.has(key)) {
+        return state.lsp.serverPromises.get(key);
+      }
+    }
+    if (state.lsp.serverPromises.has(key)) return state.lsp.serverPromises.get(key);
+    const rootAtStart = state.root;
+    const name = Core.lspServerName(language) || 'Language server';
+    state.lsp.servers.set(key, {
+      language,
+      status: 'starting',
+      info: existing ? existing.info : null,
+      message: 'Starting ' + name + '…',
+      guide: existing ? existing.guide || [] : [],
+      features: existing ? existing.features || {} : {},
+    });
+    updateLspUi();
+    const promise = N.lsp.ensure(rootAtStart, language, file)
+      .then((info) => {
+        state.lsp.serverPromises.delete(key);
+        if (!info || !info.available || !info.session_id) {
+          const unavailable = info || {
+            language,
+            available: false,
+            server: name,
+            command: '',
+            session_id: '',
+            root: rootAtStart,
+            message: name + ' is not available.',
+            guide: [],
+            features: {},
+          };
+          if (lspEditorKey(language) === key) {
+            state.lsp.servers.set(key, {
+              language,
+              status: 'unavailable',
+              info: unavailable,
+              message: unavailable.message || '',
+              guide: unavailable.guide || [],
+              features: unavailable.features || {},
+            });
+            updateLspUi();
+            if (unavailable.message) {
+              setStatusMessage(unavailable.message + ' Open Problems for setup steps.', 'error');
+            }
+          }
+          return unavailable;
+        }
+        if (lspEditorKey(language) !== key) {
+          N.lsp.shutdown(info.session_id).catch(() => {});
+          return info;
+        }
+        state.lsp.sessions.set(info.session_id, { info, tabs: new Set() });
+        state.lsp.servers.set(key, {
+          language,
+          status: 'ready',
+          info,
+          message: '',
+          guide: info.guide || [],
+          features: info.features || {},
+        });
+        updateLspUi();
+        return info;
+      })
+      .catch((err) => {
+        state.lsp.serverPromises.delete(key);
+        const info = {
+          language,
+          available: false,
+          server: name,
+          command: '',
+          session_id: '',
+          root: rootAtStart,
+          message: errText(err),
+          guide: [],
+          features: {},
+        };
+        if (lspEditorKey(language) === key) {
+          state.lsp.servers.set(key, { language, status: 'error', info, message: info.message, guide: [], features: {} });
+          updateLspUi();
+          setStatusMessage('Language server error: ' + info.message, 'error');
+        }
+        return info;
+      });
+    state.lsp.serverPromises.set(key, promise);
+    return promise;
+  }
+
+  function retryLsp(language) {
+    if (!language || !state.root) return;
+    const key = lspEditorKey(language);
+    state.lsp.servers.delete(key);
+    state.lsp.serverPromises.delete(key);
+    updateLspUi();
+    const tab = activeTab();
+    if (tab && Core.lspLanguageForPath(tab.path) === language) {
+      activateLspForTab(tab, { retry: true }).catch(() => {});
+    } else {
+      ensureServer(language, null, { retry: true }).catch(() => {});
+    }
+  }
+
+  async function activateLspForTab(tab, opts = {}) {
+    if (!state.initialized || !tab || tab.loading || tab.binary || tab.error || !state.root) return;
+    const language = Core.lspLanguageForPath(tab.path);
+    if (!language) return;
+    if (tab.lsp && !state.lsp.sessions.has(tab.lsp.sessionId)) tab.lsp = null;
+    if (tab.lsp) {
+      if (!tab.lsp.opened) await openTabLspDocument(tab);
+      return;
+    }
+    const server = serverState(language);
+    if (server && server.status === 'unavailable') return;
+    const info = await ensureServer(language, tab.path, opts);
+    if (!info || !info.available || !info.session_id) return;
+    if (!state.files.has(tab.key) || tab.loading || tab.binary || tab.error) return;
+    if (Core.lspLanguageForPath(tab.path) !== language) return;
+    if (tab.lsp && state.lsp.sessions.has(tab.lsp.sessionId)) {
+      if (!tab.lsp.opened) await openTabLspDocument(tab);
+      return;
+    }
+    tab.lsp = {
+      sessionId: info.session_id,
+      root: info.root || state.root,
+      language,
+      opened: false,
+      version: 1,
+      features: info.features || {},
+      server: info.server || Core.lspServerName(language),
+    };
+    const session = state.lsp.sessions.get(info.session_id);
+    if (session) session.tabs.add(tab.key);
+    await openTabLspDocument(tab);
+    updateLspUi();
+  }
+
+  async function openTabLspDocument(tab) {
+    if (!tab || !tab.lsp || tab.lsp.opened) return;
+    if (!state.files.has(tab.key)) return;
+    const lsp = tab.lsp;
+    try {
+      await N.lsp.open(lsp.sessionId, tab.path, tab.doc.getValue(), lsp.version);
+      if (!state.files.has(tab.key) || tab.lsp !== lsp) return;
+      lsp.opened = true;
+      updateLspUi();
+    } catch (err) {
+      if (tab.lsp === lsp) tab.lsp = null;
+      const session = state.lsp.sessions.get(lsp.sessionId);
+      if (session) session.tabs.delete(tab.key);
+      setStatusMessage('Language server could not open ' + tab.name + ': ' + errText(err), 'error');
+      updateLspUi();
+    }
+  }
+
+  function clearSessionDiagnostics(sessionId) {
+    let changed = false;
+    for (const [key, entry] of Array.from(state.lsp.diagnostics.entries())) {
+      if (entry.sessionId === sessionId) {
+        state.lsp.diagnostics.delete(key);
+        const tab = state.files.get(key);
+        if (tab) applyTabDiagnostics(tab);
+        changed = true;
+      }
+    }
+    if (changed) updateProblemsUi();
+  }
+
+  function removeDiagnosticsForPath(key) {
+    if (state.lsp.diagnostics.delete(key)) {
+      const tab = state.files.get(key);
+      if (tab) applyTabDiagnostics(tab);
+      updateProblemsUi();
+    }
+  }
+
+  function closeTabLsp(tab) {
+    if (!tab) return;
+    if (tab.lspTimer) {
+      clearTimeout(tab.lspTimer);
+      tab.lspTimer = 0;
+    }
+    clearTabDiagnosticsMarks(tab);
+    const lsp = tab.lsp;
+    tab.lsp = null;
+    if (lsp) {
+      if (lsp.opened) N.lsp.close(lsp.sessionId, tab.path).catch(() => {});
+      const session = state.lsp.sessions.get(lsp.sessionId);
+      if (session) {
+        session.tabs.delete(tab.key);
+        if (session.tabs.size === 0) {
+          state.lsp.sessions.delete(lsp.sessionId);
+          N.lsp.shutdown(lsp.sessionId).catch(() => {});
+          clearSessionDiagnostics(lsp.sessionId);
+        }
+      }
+    }
+    removeDiagnosticsForPath(tab.key);
+  }
+
+  function scheduleLspChange(tab) {
+    if (!tab || !tab.lsp || !tab.lsp.opened) return;
+    if (tab.lspTimer) clearTimeout(tab.lspTimer);
+    tab.lspTimer = setTimeout(() => {
+      tab.lspTimer = 0;
+      if (!tab.lsp || !tab.lsp.opened || !state.files.has(tab.key)) return;
+      tab.lsp.version += 1;
+      const version = tab.lsp.version;
+      N.lsp.change(tab.lsp.sessionId, tab.path, tab.doc.getValue(), version).catch((err) => {
+        if (tab === activeTab()) setStatusMessage('Language server: ' + errText(err), 'error');
+      });
+    }, 120);
+  }
+
+  async function syncLspNow(tab, save) {
+    if (!tab || !tab.lsp || !tab.lsp.opened || !state.files.has(tab.key)) return;
+    if (tab.lspTimer) {
+      clearTimeout(tab.lspTimer);
+      tab.lspTimer = 0;
+    }
+    tab.lsp.version += 1;
+    const version = tab.lsp.version;
+    const text = tab.doc.getValue();
+    const lsp = tab.lsp;
+    try {
+      await N.lsp.change(lsp.sessionId, tab.path, text, version);
+      if (save) await N.lsp.save(lsp.sessionId, tab.path, text);
+    } catch (err) {
+      if (tab === activeTab()) setStatusMessage('Language server: ' + errText(err), 'error');
+    }
+  }
+
+  function diagTitle(diag) {
+    const severity = diag.severity === 1 ? 'Error' : diag.severity === 2 ? 'Warning' : diag.severity === 3 ? 'Information' : 'Hint';
+    let text = severity + ': ' + diag.message;
+    if (diag.source) text += ' (' + diag.source + (diag.code ? ' ' + diag.code : '') + ')';
+    return text;
+  }
+
+  function clampDocPos(doc, line, ch) {
+    const l = Math.max(0, Math.min(Math.max(0, doc.lineCount() - 1), Math.floor(Number(line) || 0)));
+    const text = doc.getLine(l) || '';
+    return { line: l, ch: Math.max(0, Math.min(text.length, Math.floor(Number(ch) || 0))) };
+  }
+
+  function clearTabDiagnosticsMarks(tab) {
+    if (!tab) return;
+    if (Array.isArray(tab.lspMarks)) {
+      for (const mark of tab.lspMarks) {
+        try {
+          mark.clear();
+        } catch (err) {
+          // The marker may belong to a replaced document.
+        }
+      }
+    }
+    tab.lspMarks = [];
+    if (tab.doc && typeof tab.doc.clearGutter === 'function') {
+      try {
+        tab.doc.clearGutter(LSP_GUTTER);
+      } catch (err) {
+        // Ignore a detached document.
+      }
+    }
+  }
+
+  function applyTabDiagnostics(tab) {
+    if (!tab || !tab.doc) return;
+    clearTabDiagnosticsMarks(tab);
+    const entry = state.lsp.diagnostics.get(tab.key);
+    if (!entry || !entry.items.length) return;
+    const doc = tab.doc;
+    const bestByLine = new Map();
+    for (const diag of entry.items) {
+      const from = clampDocPos(doc, diag.line, diag.character);
+      const to = clampDocPos(doc, diag.endLine, diag.endCharacter);
+      let markTo = to;
+      if (to.line === from.line && to.ch === from.ch) {
+        const lineText = doc.getLine(from.line) || '';
+        if (from.ch < lineText.length) markTo = { line: from.line, ch: from.ch + 1 };
+        else if (from.ch > 0) markTo = { line: from.line, ch: from.ch - 1 };
+      } else if (CodeMirror.cmpPos(to, from) < 0) {
+        markTo = from;
+      }
+      const title = diagTitle(diag);
+      if (CodeMirror.cmpPos(markTo, from) !== 0) {
+        try {
+          const mark = doc.markText(from, markTo, {
+            className: 'lsp-diag lsp-sev-' + diag.severity,
+            title,
+          });
+          tab.lspMarks.push(mark);
+        } catch (err) {
+          // Ignore markers outside the loaded portion of a file.
+        }
+      }
+      const prev = bestByLine.get(from.line);
+      if (!prev || diag.severity < prev.severity) bestByLine.set(from.line, diag);
+    }
+    for (const [line, diag] of bestByLine) {
+      try {
+        const marker = h('span', 'lsp-gutter-dot lsp-sev-' + diag.severity);
+        marker.title = diagTitle(diag);
+        doc.setGutterMarker(line, LSP_GUTTER, marker);
+      } catch (err) {
+        // Ignore gutter errors for a stale line number.
+      }
+    }
+    const pane = state.panes[tab.pane];
+    if (pane && pane.active === tab) {
+      try {
+        pane.cm.refresh();
+      } catch (err) {
+        // Ignore refresh errors.
+      }
+    }
+  }
+
+  function handleLspDiagnostics(payload) {
+    if (!payload || typeof payload.uri !== 'string') return;
+    const normalized = Core.normalizeDiagnostics(payload);
+    if (!normalized.path) return;
+    const key = Core.pathKey(normalized.path);
+    if (normalized.diagnostics.length) {
+      state.lsp.diagnostics.set(key, {
+        path: normalized.path,
+        uri: normalized.uri,
+        sessionId: typeof payload.session_id === 'string' ? payload.session_id : '',
+        language: typeof payload.language === 'string' ? payload.language : '',
+        items: normalized.diagnostics,
+      });
+    } else {
+      state.lsp.diagnostics.delete(key);
+    }
+    const tab = state.files.get(key);
+    if (tab) applyTabDiagnostics(tab);
+    updateProblemsUi();
+  }
+
+  function handleLspExit(payload) {
+    if (!payload || typeof payload.session_id !== 'string') return;
+    const sessionId = payload.session_id;
+    const session = state.lsp.sessions.get(sessionId);
+    if (session) {
+      for (const tabKey of Array.from(session.tabs)) {
+        const tab = state.files.get(tabKey);
+        if (tab && tab.lsp && tab.lsp.sessionId === sessionId) {
+          if (tab.lspTimer) {
+            clearTimeout(tab.lspTimer);
+            tab.lspTimer = 0;
+          }
+          tab.lsp = null;
+          clearTabDiagnosticsMarks(tab);
+        }
+      }
+      state.lsp.sessions.delete(sessionId);
+    }
+    const language = typeof payload.language === 'string'
+      ? payload.language
+      : (session && session.info ? session.info.language : '');
+    if (language && state.root) {
+      const key = lspEditorKey(language);
+      const server = state.lsp.servers.get(key);
+      if (server && server.info && server.info.session_id === sessionId) {
+        state.lsp.servers.set(key, {
+          language,
+          status: 'error',
+          info: server.info,
+          message: payload.message || 'Language server stopped.',
+          guide: server.guide || [],
+          features: {},
+        });
+      }
+    }
+    clearSessionDiagnostics(sessionId);
+    updateLspUi();
+    if (payload.message) setStatusMessage('Language server stopped: ' + payload.message, 'error');
+  }
+
+  // ---------------------------------------------------------------------------
+  // Problems panel and locations list
+  // ---------------------------------------------------------------------------
+
+  function openProblemsPanel() {
+    state.lsp.problemsOpen = true;
+    state.lsp.bottomMode = 'problems';
+    els.bottomPane.hidden = false;
+    renderBottomPanel();
+    updateProblemsButton();
+  }
+
+  function closeBottomPanel() {
+    state.lsp.problemsOpen = false;
+    els.bottomPane.hidden = true;
+    updateProblemsButton();
+  }
+
+  function toggleProblems() {
+    if (state.lsp.problemsOpen && state.lsp.bottomMode === 'problems') closeBottomPanel();
+    else openProblemsPanel();
+  }
+
+  function renderBottomPanel() {
+    if (!state.lsp.problemsOpen) {
+      els.bottomPane.hidden = true;
+      return;
+    }
+    els.bottomPane.hidden = false;
+    els.bottomBody.replaceChildren();
+    if (state.lsp.bottomMode === 'locations') {
+      const title = state.lsp.locationsTitle || 'Locations';
+      els.bottomTitle.textContent = title;
+      els.bottomCount.textContent = state.lsp.locations.length
+        + (state.lsp.locations.length === 1 ? ' result' : ' results');
+      renderLocationsView();
+      return;
+    }
+    els.bottomTitle.textContent = 'Problems';
+    const summary = diagnosticsSummary();
+    els.bottomCount.textContent = summary.total
+      ? summary.errors + (summary.errors === 1 ? ' error' : ' errors') + ', '
+        + summary.warnings + (summary.warnings === 1 ? ' warning' : ' warnings')
+      : '';
+    renderProblemsView();
+  }
+
+  function renderLocationsView() {
+    const locations = state.lsp.locations.slice().sort((a, b) => {
+      const pa = Core.pathKey(a.path);
+      const pb = Core.pathKey(b.path);
+      if (pa !== pb) return pa.localeCompare(pb);
+      return a.line - b.line || a.character - b.character;
+    });
+    if (!locations.length) {
+      els.bottomBody.appendChild(h('div', 'ed-problems-empty muted', 'No results.'));
+      return;
+    }
+    const list = h('div', 'lsp-locations');
+    for (const loc of locations) {
+      const btn = h('button', 'lsp-location-item');
+      btn.type = 'button';
+      const rel = Core.relativeTo(state.root, loc.path) || loc.path;
+      btn.append(
+        icon('file-text'),
+        h('span', 'lsp-location-path', rel),
+        h('span', 'lsp-location-pos', (loc.line + 1) + ':' + (loc.character + 1)),
+      );
+      btn.title = loc.path + ':' + (loc.line + 1) + ':' + (loc.character + 1);
+      btn.addEventListener('click', () => { navigateToLocation(loc); });
+      list.appendChild(btn);
+    }
+    els.bottomBody.appendChild(list);
+  }
+
+  function appendGuideCard(language, server) {
+    const name = Core.lspServerName(language) || 'Language server';
+    const card = h('div', 'lsp-guide');
+    const head = h('div', 'lsp-guide-head');
+    head.appendChild(h('strong', '', 'Enable ' + name + ' for '
+      + (language === 'rust' ? 'Rust' : 'JavaScript and TypeScript')));
+    head.appendChild(h('span', 'lsp-guide-tag', server.status === 'error' ? 'stopped' : 'not installed'));
+    card.appendChild(head);
+    if (server.message) card.appendChild(h('p', 'lsp-guide-message', server.message));
+    const steps = Array.isArray(server.guide) ? server.guide : [];
+    if (steps.length) {
+      const list = h('ol', 'lsp-guide-steps');
+      for (const step of steps) {
+        const li = h('li');
+        li.appendChild(h('span', '', step.text || ''));
+        if (step.command) {
+          const pre = h('pre', 'lsp-guide-command');
+          pre.appendChild(h('code', '', step.command));
+          li.appendChild(pre);
+        }
+        list.appendChild(li);
+      }
+      card.appendChild(list);
+    }
+    const actions = h('div', 'lsp-guide-actions');
+    const retry = h('button', 'small primary', 'Retry');
+    retry.type = 'button';
+    retry.addEventListener('click', () => { retryLsp(language); });
+    actions.appendChild(retry);
+    card.appendChild(actions);
+    els.bottomBody.appendChild(card);
+  }
+
+  function renderProblemsView() {
+    let guideCount = 0;
+    for (const [key, server] of state.lsp.servers) {
+      if (!server || (server.status !== 'unavailable' && server.status !== 'error')) continue;
+      const language = server.language || key.split('|')[0];
+      appendGuideCard(language, server);
+      guideCount += 1;
+    }
+    const entries = Array.from(state.lsp.diagnostics.values());
+    entries.sort((a, b) => Core.pathKey(a.path).localeCompare(Core.pathKey(b.path)));
+    let shown = 0;
+    for (const entry of entries) {
+      if (!entry.items.length) continue;
+      const group = h('div', 'lsp-problem-group');
+      const rel = Core.relativeTo(state.root, entry.path) || entry.path;
+      const head = h('div', 'lsp-problem-file');
+      head.append(icon('file-text'), h('span', 'lsp-problem-file-name', rel),
+        h('span', 'lsp-problem-file-count', String(entry.items.length)));
+      head.title = entry.path;
+      group.appendChild(head);
+      const items = entry.items.slice().sort((a, b) => a.line - b.line || a.character - b.character || a.severity - b.severity);
+      for (const diag of items) {
+        const btn = h('button', 'lsp-problem-item lsp-sev-' + diag.severity);
+        btn.type = 'button';
+        btn.append(
+          h('span', 'lsp-problem-dot'),
+          h('span', 'lsp-problem-pos', 'Ln ' + (diag.line + 1) + ', Col ' + (diag.character + 1)),
+          h('span', 'lsp-problem-msg', diag.message),
+        );
+        if (diag.source || diag.code) {
+          btn.appendChild(h('span', 'lsp-problem-src', [diag.source, diag.code].filter(Boolean).join(' ')));
+        }
+        btn.title = diagTitle(diag);
+        btn.addEventListener('click', () => {
+          navigateToLocation({ path: entry.path, line: diag.line, character: diag.character });
+        });
+        group.appendChild(btn);
+        shown += 1;
+      }
+      els.bottomBody.appendChild(group);
+    }
+    if (!shown && !guideCount) {
+      const hasServer = Array.from(state.lsp.servers.values()).some((server) => server.status === 'ready' || server.status === 'starting');
+      els.bottomBody.appendChild(h('div', 'ed-problems-empty muted',
+        hasServer ? 'No problems reported.' : 'Open a Rust, JavaScript or TypeScript file to start its language server.'));
+    }
+  }
+
+  async function navigateToLocation(loc, opts = {}) {
+    if (!loc || !loc.path) return;
+    try {
+      const tab = await openFile(loc.path, {
+        pane: state.split ? state.activePane : 0,
+        focus: opts.focus !== false,
+        goto: {
+          line: Math.max(1, (Number(loc.line) || 0) + 1),
+          column: Math.max(0, Number(loc.character) || 0),
+        },
+      });
+      if (tab && tab.error && opts.focus !== false) {
+        setStatusMessage('Could not open ' + loc.path + ': ' + tab.error, 'error');
+      }
+    } catch (err) {
+      setStatusMessage(errText(err), 'error');
+    }
+  }
+
+  function showLocations(title, locations, forcePanel) {
+    if (!locations || !locations.length) {
+      setStatusMessage('No ' + String(title).toLowerCase() + ' found.', 'ok');
+      return;
+    }
+    if (locations.length === 1 && !forcePanel) {
+      navigateToLocation(locations[0]);
+      return;
+    }
+    state.lsp.problemsOpen = true;
+    state.lsp.bottomMode = 'locations';
+    state.lsp.locationsTitle = title;
+    state.lsp.locations = locations;
+    els.bottomPane.hidden = false;
+    renderBottomPanel();
+    updateProblemsButton();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Hover
+  // ---------------------------------------------------------------------------
+
+  function clearHoverTimer() {
+    if (state.lsp.hoverTimer) {
+      clearTimeout(state.lsp.hoverTimer);
+      state.lsp.hoverTimer = 0;
+    }
+    if (state.lsp.hoverHideTimer) {
+      clearTimeout(state.lsp.hoverHideTimer);
+      state.lsp.hoverHideTimer = 0;
+    }
+  }
+
+  function scheduleHideHover(ms) {
+    if (state.lsp.hoverHideTimer) clearTimeout(state.lsp.hoverHideTimer);
+    state.lsp.hoverHideTimer = setTimeout(() => {
+      state.lsp.hoverHideTimer = 0;
+      hideHover();
+    }, ms);
+  }
+
+  function hideHover() {
+    clearHoverTimer();
+    state.lsp.hoverSeq += 1;
+    if (els.hover) {
+      els.hover.hidden = true;
+      els.hover.replaceChildren();
+    }
+  }
+
+  function onEditorMouseMove(pane, event) {
+    if (event.buttons) {
+      hideHover();
+      return;
+    }
+    const tab = pane.active;
+    if (!tab || !tab.lsp || !tab.lsp.opened || !tab.lsp.features.hover) return;
+    if (event.target && event.target.closest && event.target.closest('.edit-pane-tabs')) return;
+    clearHoverTimer();
+    const x = event.clientX;
+    const y = event.clientY;
+    const pos = pane.cm.coordsChar({ left: x, top: y }, 'window');
+    if (pos.outside) {
+      hideHover();
+      return;
+    }
+    state.lsp.hoverTimer = setTimeout(() => {
+      state.lsp.hoverTimer = 0;
+      requestHover(pane, tab, pos, x, y).catch(() => {});
+    }, 320);
+  }
+
+  async function requestHover(pane, tab, pos, x, y) {
+    if (!tab.lsp || !tab.lsp.opened || pane.active !== tab) return;
+    const seq = ++state.lsp.hoverSeq;
+    const sessionId = tab.lsp.sessionId;
+    try {
+      const result = await N.lsp.hover(sessionId, tab.path, pos.line, pos.ch);
+      if (seq !== state.lsp.hoverSeq || pane.active !== tab || !state.files.has(tab.key)) return;
+      if (!tab.lsp || tab.lsp.sessionId !== sessionId) return;
+      const hover = Core.normalizeHover(result);
+      if (!hover || !hover.html) return;
+      showHover(hover.html, x, y);
+    } catch (err) {
+      // Hover failures stay quiet so typing is never interrupted.
+    }
+  }
+
+  function showHover(html, x, y) {
+    if (!els.hover || !html) return;
+    els.hover.innerHTML = html;
+    els.hover.hidden = false;
+    const rect = els.hover.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const left = Math.min(vw - rect.width - 12, Math.max(8, x + 16));
+    let top = y + 18;
+    if (top + rect.height > vh - 8) top = Math.max(8, y - rect.height - 12);
+    els.hover.style.left = Math.round(left) + 'px';
+    els.hover.style.top = Math.round(top) + 'px';
+  }
+
+  // ---------------------------------------------------------------------------
+  // Completion popup
+  // ---------------------------------------------------------------------------
+
+  function clearCompletionTimers() {
+    if (state.lsp.completeTimer) {
+      clearTimeout(state.lsp.completeTimer);
+      state.lsp.completeTimer = 0;
+    }
+  }
+
+  function hideCompletion() {
+    clearCompletionTimers();
+    state.lsp.completeSeq += 1;
+    state.lsp.completion = null;
+    if (els.complete) {
+      els.complete.hidden = true;
+      els.complete.replaceChildren();
+    }
+  }
+
+  function scheduleAutoComplete(tab) {
+    clearCompletionTimers();
+    state.lsp.completeTimer = setTimeout(() => {
+      state.lsp.completeTimer = 0;
+      if (tab === activeTab() && state.files.has(tab.key)) {
+        requestCompletion(tab, { auto: true }).catch(() => {});
+      }
+    }, 220);
+  }
+
+  function scheduleCompletionRefresh(tab) {
+    const completion = state.lsp.completion;
+    if (!completion || completion.tabKey !== tab.key) return;
+    clearCompletionTimers();
+    state.lsp.completeTimer = setTimeout(() => {
+      state.lsp.completeTimer = 0;
+      if (state.lsp.completion !== completion || !state.files.has(tab.key) || tab !== activeTab()) return;
+      requestCompletion(tab, { auto: completion.auto }).catch(() => {});
+    }, 140);
+  }
+
+  function completionPrefixStart(cm, pos) {
+    const line = cm.getLine(pos.line) || '';
+    let start = Math.max(0, Math.min(line.length, pos.ch));
+    while (start > 0 && /[\w$\u0600-\u06FF]/.test(line.charAt(start - 1))) start -= 1;
+    return { line: pos.line, ch: start };
+  }
+
+  function triggerCompletionForCm(cm) {
+    const tab = tabForCm(cm);
+    if (!tab) return;
+    requestCompletion(tab, { auto: false }).catch(() => {});
+  }
+
+  async function requestCompletion(tab, opts = {}) {
+    if (!tab || tab !== activeTab() || tab.binary || tab.error) return;
+    const pane = state.panes[tab.pane];
+    if (!pane || pane.active !== tab) return;
+    const language = Core.lspLanguageForPath(tab.path);
+    if (!language) {
+      if (!opts.auto) setStatusMessage('No language server is configured for this file.', 'error');
+      return;
+    }
+    if (!tab.lsp || !tab.lsp.opened) {
+      if (opts.auto) return;
+      const ready = await ensureTabLspReady(tab, 'Code completion');
+      if (!ready) return;
+    }
+    if (!tab.lsp || !tab.lsp.opened) return;
+    if (tab.lsp.features && tab.lsp.features.completion === false) {
+      if (!opts.auto) setStatusMessage('This language server does not support completion.', 'error');
+      return;
+    }
+    const cm = pane.cm;
+    const pos = cm.getCursor();
+    const seq = ++state.lsp.completeSeq;
+    const sessionId = tab.lsp.sessionId;
+    let result;
+    try {
+      result = await N.lsp.complete(sessionId, tab.path, pos.line, pos.ch);
+    } catch (err) {
+      if (seq === state.lsp.completeSeq && !opts.auto) {
+        setStatusMessage('Completion failed: ' + errText(err), 'error');
+      }
+      return;
+    }
+    if (seq !== state.lsp.completeSeq || tab !== activeTab() || !state.files.has(tab.key)) return;
+    if (!tab.lsp || tab.lsp.sessionId !== sessionId) return;
+    const all = Core.normalizeCompletions(result);
+    if (!all.length) {
+      if (!opts.auto) setStatusMessage('No completions here.', 'ok');
+      hideCompletion();
+      return;
+    }
+    let from = completionPrefixStart(cm, pos);
+    let to = pos;
+    const prefix = tab.doc.getRange(from, to);
+    const prefixLower = prefix.toLowerCase();
+    const filtered = [];
+    for (const item of all) {
+      if (prefixLower) {
+        const hay = String(item.filterText || item.label || '').toLowerCase();
+        if (!hay.startsWith(prefixLower) && !hay.includes(prefixLower)) continue;
+      }
+      filtered.push(item);
+      if (filtered.length >= 200) break;
+    }
+    const items = filtered.length ? filtered : all.slice(0, 200);
+    if (!items.length) {
+      hideCompletion();
+      return;
+    }
+    const first = items[0];
+    if (first.edit && first.edit.range) {
+      from = {
+        line: Math.max(0, first.edit.range.start.line),
+        ch: Math.max(0, first.edit.range.start.character),
+      };
+      to = {
+        line: Math.max(0, first.edit.range.end.line),
+        ch: Math.max(0, first.edit.range.end.character),
+      };
+    }
+    showCompletion(tab, items, from, to, prefix, !!opts.auto);
+  }
+
+  function showCompletion(tab, items, from, to, prefix, auto) {
+    state.lsp.completion = {
+      tabKey: tab.key,
+      items,
+      sel: 0,
+      from: { line: from.line, ch: from.ch },
+      to: { line: to.line, ch: to.ch },
+      prefix,
+      auto,
+    };
+    els.complete.replaceChildren();
+    const list = h('div', 'lsp-complete-list');
+    items.forEach((item, index) => {
+      const btn = h('button', 'lsp-complete-item' + (index === 0 ? ' selected' : ''));
+      btn.type = 'button';
+      btn.setAttribute('role', 'option');
+      btn.setAttribute('aria-selected', index === 0 ? 'true' : 'false');
+      const label = h('span', 'lsp-complete-label');
+      const lowerLabel = item.label.toLowerCase();
+      const matchIndex = prefix ? lowerLabel.indexOf(prefix.toLowerCase()) : -1;
+      if (matchIndex >= 0) {
+        if (matchIndex > 0) label.appendChild(document.createTextNode(item.label.slice(0, matchIndex)));
+        label.appendChild(h('strong', '', item.label.slice(matchIndex, matchIndex + prefix.length)));
+        if (matchIndex + prefix.length < item.label.length) {
+          label.appendChild(document.createTextNode(item.label.slice(matchIndex + prefix.length)));
+        }
+      } else {
+        label.textContent = item.label;
+      }
+      btn.appendChild(label);
+      const kindLabel = Core.completionKindLabel(item.kind);
+      if (kindLabel) btn.appendChild(h('span', 'lsp-complete-kind', kindLabel));
+      if (item.detail) btn.appendChild(h('span', 'lsp-complete-detail', item.detail));
+      btn.title = item.documentation ? item.documentation.slice(0, 500) : (item.detail || item.label);
+      btn.addEventListener('mousedown', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        acceptCompletion(index);
+      });
+      btn.addEventListener('mousemove', () => {
+        if (state.lsp.completion && state.lsp.completion.sel !== index) {
+          state.lsp.completion.sel = index;
+          paintCompletionSelection();
+        }
+      });
+      list.appendChild(btn);
+    });
+    els.complete.append(list, h('div', 'lsp-complete-foot', 'Enter or Tab inserts · Esc closes'));
+    els.complete.hidden = false;
+    paintCompletionSelection();
+    positionCompletionPopup(tab);
+  }
+
+  function paintCompletionSelection() {
+    const comp = state.lsp.completion;
+    if (!comp) return;
+    const buttons = Array.from(els.complete.querySelectorAll('.lsp-complete-item'));
+    buttons.forEach((btn, index) => {
+      const on = index === comp.sel;
+      btn.classList.toggle('selected', on);
+      btn.setAttribute('aria-selected', on ? 'true' : 'false');
+      if (on && btn.scrollIntoView) {
+        try {
+          btn.scrollIntoView({ block: 'nearest' });
+        } catch (err) {
+          // Ignore scrollIntoView option support.
+        }
+      }
+    });
+  }
+
+  function positionCompletionPopup(tab) {
+    const pane = state.panes[tab.pane];
+    if (!pane) return;
+    let coords;
+    try {
+      coords = pane.cm.cursorCoords(true, 'window');
+    } catch (err) {
+      return;
+    }
+    const rect = els.complete.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const left = Math.min(vw - rect.width - 8, Math.max(8, coords.left));
+    let top = coords.bottom + 4;
+    if (top + rect.height > vh - 8) top = Math.max(8, coords.top - rect.height - 4);
+    els.complete.style.left = Math.round(left) + 'px';
+    els.complete.style.top = Math.round(top) + 'px';
+  }
+
+  function acceptCompletion(index) {
+    const comp = state.lsp.completion;
+    const tab = activeTab();
+    if (!comp || !tab || comp.tabKey !== tab.key) {
+      hideCompletion();
+      return;
+    }
+    const item = comp.items[index];
+    const pane = state.panes[tab.pane];
+    if (!item || !pane) {
+      hideCompletion();
+      return;
+    }
+    const from = comp.from;
+    const to = comp.to;
+    hideCompletion();
+    const cm = pane.cm;
+    const doc = tab.doc;
+    let editFrom = from;
+    let editTo = to;
+    let text = item.insertText != null ? item.insertText : item.label;
+    if (item.edit && item.edit.range) {
+      editFrom = clampDocPos(doc, item.edit.range.start.line, item.edit.range.start.character);
+      editTo = clampDocPos(doc, item.edit.range.end.line, item.edit.range.end.character);
+      text = item.edit.newText;
+    } else {
+      editFrom = clampDocPos(doc, from.line, from.ch);
+      editTo = clampDocPos(doc, to.line, to.ch);
+    }
+    if (CodeMirror.cmpPos(editTo, editFrom) < 0) return;
+    cm.replaceRange(text, editFrom, editTo, '+complete');
+    cm.focus();
+  }
+
+  function completionKeyHandler(event) {
+    const comp = state.lsp.completion;
+    if (!comp) return;
+    const tab = activeTab();
+    const pane = activePane();
+    if (!tab || !pane || tab.key !== comp.tabKey) {
+      hideCompletion();
+      return;
+    }
+    const target = event.target;
+    const inside = !!(target && ((pane.bodyEl && pane.bodyEl.contains(target)) || els.complete.contains(target)));
+    if (!inside) return;
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      event.stopPropagation();
+      const dir = event.key === 'ArrowDown' ? 1 : -1;
+      comp.sel = (comp.sel + dir + comp.items.length) % comp.items.length;
+      paintCompletionSelection();
+    } else if (event.key === 'Enter' || event.key === 'Tab') {
+      event.preventDefault();
+      event.stopPropagation();
+      acceptCompletion(comp.sel);
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      hideCompletion();
+    } else if (event.key === 'PageDown' || event.key === 'PageUp') {
+      event.preventDefault();
+      event.stopPropagation();
+      const dir = event.key === 'PageDown' ? 1 : -1;
+      comp.sel = Math.max(0, Math.min(comp.items.length - 1, comp.sel + dir * 8));
+      paintCompletionSelection();
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Context menu, definition, references, rename and formatting
+  // ---------------------------------------------------------------------------
+
+  function onEditorContextMenu(pane, event) {
+    event.preventDefault();
+    hideHover();
+    hideCompletion();
+    hideContextMenu();
+    if (state.activePane !== pane.index) setActivePane(pane.index);
+    const pos = pane.cm.coordsChar({ left: event.clientX, top: event.clientY }, 'window');
+    pane.cm.setCursor(pos);
+    pane.cm.focus();
+    showContextMenu(event.clientX, event.clientY);
+  }
+
+  function showContextMenu(x, y) {
+    const items = [
+      { label: 'Go to definition', hint: 'F12', action: () => { const cm = activePane().cm; goToDefinitionForCm(cm); } },
+      { label: 'Find references', hint: 'Shift+F12', action: () => { const cm = activePane().cm; findReferencesForCm(cm); } },
+      { label: 'Rename symbol', hint: 'F2', action: () => { const cm = activePane().cm; openRenameForCm(cm); } },
+      { separator: true },
+      { label: 'Suggest completion', hint: 'Ctrl+Space', action: () => { const cm = activePane().cm; triggerCompletionForCm(cm); } },
+      { label: 'Format document', hint: 'Shift+Alt+F', action: () => { formatActiveDocument().catch(() => {}); } },
+      { separator: true },
+      { label: 'Problems', hint: 'Ctrl+Shift+M', action: () => openProblemsPanel() },
+    ];
+    els.context.replaceChildren();
+    for (const item of items) {
+      if (item.separator) {
+        els.context.appendChild(h('div', 'ed-context-sep'));
+        continue;
+      }
+      const btn = h('button', 'ed-context-item');
+      btn.type = 'button';
+      btn.setAttribute('role', 'menuitem');
+      btn.append(h('span', 'ed-context-label', item.label), h('span', 'ed-context-hint', item.hint || ''));
+      btn.addEventListener('click', () => {
+        hideContextMenu();
+        item.action();
+      });
+      els.context.appendChild(btn);
+    }
+    els.context.hidden = false;
+    state.lsp.context = true;
+    const rect = els.context.getBoundingClientRect();
+    const left = Math.min(window.innerWidth - rect.width - 8, Math.max(8, x));
+    const top = Math.min(window.innerHeight - rect.height - 8, Math.max(8, y));
+    els.context.style.left = Math.round(left) + 'px';
+    els.context.style.top = Math.round(top) + 'px';
+  }
+
+  function hideContextMenu() {
+    state.lsp.context = false;
+    if (els.context) {
+      els.context.hidden = true;
+      els.context.replaceChildren();
+    }
+  }
+
+  async function ensureTabLspReady(tab, label) {
+    if (!tab || tab.binary || tab.error) return false;
+    const language = Core.lspLanguageForPath(tab.path);
+    if (!language) {
+      if (label) setStatusMessage('No language server is configured for this file.', 'error');
+      return false;
+    }
+    if (tab.lsp && tab.lsp.opened && state.lsp.sessions.has(tab.lsp.sessionId)) return true;
+    const server = serverState(language);
+    if (server && server.status === 'unavailable') {
+      if (label) setStatusMessage((Core.lspServerName(language) || 'Language server') + ' is not installed — setup steps are in Problems.', 'error');
+      openProblemsPanel();
+      return false;
+    }
+    if (label) setStatusMessage('Waiting for ' + (Core.lspServerName(language) || 'language server') + '…');
+    await activateLspForTab(tab);
+    if (!tab.lsp || !tab.lsp.opened) {
+      if (label) {
+        const after = serverState(language);
+        if (after && after.status === 'unavailable') {
+          setStatusMessage((Core.lspServerName(language) || 'Language server') + ' is not installed — setup steps are in Problems.', 'error');
+          openProblemsPanel();
+        } else {
+          setStatusMessage('Language server is not ready yet.', 'error');
+        }
+      }
+      return false;
+    }
+    if (label) setStatusMessage('');
+    return true;
+  }
+
+  function goToDefinitionForCm(cm) {
+    const tab = tabForCm(cm);
+    if (!tab) return;
+    requestLocations(tab, cm.getCursor(), 'definition').catch(() => {});
+  }
+
+  function findReferencesForCm(cm) {
+    const tab = tabForCm(cm);
+    if (!tab) return;
+    requestLocations(tab, cm.getCursor(), 'references').catch(() => {});
+  }
+
+  async function requestLocations(tab, pos, kind) {
+    if (!tab || tab.binary || tab.error) return;
+    const language = Core.lspLanguageForPath(tab.path);
+    if (!language) {
+      setStatusMessage('No language server is configured for this file.', 'error');
+      return;
+    }
+    const label = kind === 'definition' ? 'Go to definition' : 'Find references';
+    const ready = await ensureTabLspReady(tab, label);
+    if (!ready || !tab.lsp) return;
+    const feature = kind === 'definition' ? tab.lsp.features.definition : tab.lsp.features.references;
+    if (feature === false) {
+      setStatusMessage((tab.lsp.server || Core.lspServerName(language) || 'The language server')
+        + ' does not support ' + (kind === 'definition' ? 'go to definition' : 'references') + '.', 'error');
+      return;
+    }
+    const sessionId = tab.lsp.sessionId;
+    try {
+      const result = kind === 'definition'
+        ? await N.lsp.definition(sessionId, tab.path, pos.line, pos.ch)
+        : await N.lsp.references(sessionId, tab.path, pos.line, pos.ch, true);
+      if (!state.files.has(tab.key) || !tab.lsp || tab.lsp.sessionId !== sessionId) return;
+      const locations = Core.normalizeLocations(result);
+      if (!locations.length) {
+        setStatusMessage(kind === 'definition' ? 'No definition found.' : 'No references found.', 'ok');
+        return;
+      }
+      if (kind === 'definition') showLocations('Definitions', locations, false);
+      else showLocations('References', locations, true);
+    } catch (err) {
+      setStatusMessage(label + ' failed: ' + errText(err), 'error');
+    }
+  }
+
+  function wordAtCursor(doc, pos) {
+    const line = doc.getLine(pos.line) || '';
+    let start = Math.max(0, Math.min(line.length, pos.ch));
+    let end = start;
+    while (start > 0 && /[\w$\u0600-\u06FF]/.test(line.charAt(start - 1))) start -= 1;
+    while (end < line.length && /[\w$\u0600-\u06FF]/.test(line.charAt(end))) end += 1;
+    return line.slice(start, end);
+  }
+
+  function openRenameForCm(cm) {
+    const tab = tabForCm(cm);
+    if (!tab) return;
+    openRenameDialog(tab, cm.getCursor()).catch(() => {});
+  }
+
+  async function openRenameDialog(tab, pos) {
+    if (!tab || tab.binary || tab.error) return;
+    const language = Core.lspLanguageForPath(tab.path);
+    if (!language) {
+      setStatusMessage('No language server is configured for this file.', 'error');
+      return;
+    }
+    const ready = await ensureTabLspReady(tab, 'Rename symbol');
+    if (!ready || !tab.lsp) return;
+    if (tab.lsp.features && tab.lsp.features.rename === false) {
+      setStatusMessage('This language server does not support rename.', 'error');
+      return;
+    }
+    if (tab !== activeTab()) return;
+    const pane = state.panes[tab.pane];
+    if (!pane) return;
+    const word = pane.cm.getSelection() || wordAtCursor(tab.doc, pos);
+    state.lsp.rename = {
+      tab,
+      sessionId: tab.lsp.sessionId,
+      path: tab.path,
+      line: pos.line,
+      character: pos.ch,
+    };
+    els.renameNote.textContent = 'Rename symbol at ' + (tab.rel || tab.name)
+      + ', line ' + (pos.line + 1) + ', column ' + (pos.ch + 1) + '.';
+    els.renameInput.value = word;
+    els.renameError.textContent = '';
+    els.renameConfirm.disabled = false;
+    els.renameDialog.showModal();
+    els.renameInput.focus();
+    els.renameInput.select();
+  }
+
+  async function performRename(newName) {
+    const rename = state.lsp.rename;
+    if (!rename) {
+      els.renameDialog.close();
+      return;
+    }
+    if (!newName) {
+      els.renameError.textContent = 'Enter a name.';
+      els.renameInput.focus();
+      return;
+    }
+    const tab = rename.tab;
+    if (!tab || !tab.lsp || tab.lsp.sessionId !== rename.sessionId || !state.files.has(tab.key)) {
+      els.renameError.textContent = 'The language server session is no longer active.';
+      return;
+    }
+    els.renameError.textContent = '';
+    els.renameConfirm.disabled = true;
+    try {
+      const result = await N.lsp.rename(rename.sessionId, rename.path, rename.line, rename.character, newName);
+      const files = Core.workspaceEdits(result);
+      if (!files.length) {
+        els.renameError.textContent = 'The language server returned no edits for this symbol.';
+        return;
+      }
+      const applied = await applyWorkspaceEdit(files);
+      if (!applied.files) {
+        els.renameError.textContent = 'No files could be changed.';
+        return;
+      }
+      els.renameDialog.close();
+      state.lsp.rename = null;
+      setStatusMessage('Renamed to "' + newName + '" in ' + applied.files
+        + (applied.files === 1 ? ' file' : ' files') + '. Save open tabs to keep the changes.', 'ok');
+    } catch (err) {
+      els.renameError.textContent = errText(err);
+    } finally {
+      els.renameConfirm.disabled = false;
+    }
+  }
+
+  async function readWholeFileForEdit(path) {
+    let offset = 0;
+    let binary = false;
+    const parts = [];
+    let guard = 0;
+    while (guard < 256) {
+      guard += 1;
+      const res = await invoke('editor_read_file', { path, offset, limit: CHUNK });
+      if (res.binary) binary = true;
+      parts.push(res.content || '');
+      if (res.eof) break;
+      if (typeof res.next_offset !== 'number' || res.next_offset <= offset) break;
+      offset = res.next_offset;
+    }
+    if (binary) return null;
+    return parts.join('');
+  }
+
+  function applyEditsToTab(tab, edits) {
+    if (!tab || !Array.isArray(edits) || !edits.length) return 0;
+    const ordered = edits.slice().sort((a, b) => {
+      const aStart = a.range.start;
+      const bStart = b.range.start;
+      return (bStart.line - aStart.line) || (bStart.character - aStart.character);
+    });
+    const doc = tab.doc;
+    let count = 0;
+    for (const edit of ordered) {
+      const from = clampDocPos(doc, edit.range.start.line, edit.range.start.character);
+      const to = clampDocPos(doc, edit.range.end.line, edit.range.end.character);
+      if (CodeMirror.cmpPos(to, from) < 0) continue;
+      doc.replaceRange(edit.newText, from, to, '+lsp');
+      count += 1;
+    }
+    if (count) {
+      tab.dirty = true;
+      tab.rev += 1;
+      refreshTabUi(tab);
+      saveSessionSoon();
+      if (tab.lsp && tab.lsp.opened) scheduleLspChange(tab);
+    }
+    return count;
+  }
+
+  async function applyWorkspaceEdit(files) {
+    let changed = 0;
+    const closedChanged = [];
+    for (const file of files) {
+      if (!file || !file.path || !Array.isArray(file.edits) || !file.edits.length) continue;
+      const key = Core.pathKey(file.path);
+      const tab = state.files.get(key);
+      if (tab && !tab.binary && !tab.error) {
+        if (applyEditsToTab(tab, file.edits)) changed += 1;
+        continue;
+      }
+      try {
+        const text = await readWholeFileForEdit(file.path);
+        if (text == null) continue;
+        const updated = Core.applyTextEdits(text, file.edits);
+        if (updated === text) continue;
+        await invoke('editor_write_file', { path: file.path, text: updated });
+        changed += 1;
+        closedChanged.push(file.path);
+      } catch (err) {
+        setStatusMessage('Could not update ' + Core.baseName(file.path) + ': ' + errText(err), 'error');
+      }
+    }
+    if (closedChanged.length) {
+      for (const sessionId of Array.from(state.lsp.sessions.keys())) {
+        N.lsp.filesChanged(sessionId, closedChanged).catch(() => {});
+      }
+    }
+    return { files: changed };
+  }
+
+  function formatForCm(cm) {
+    const tab = tabForCm(cm);
+    if (!tab) return;
+    formatDocument(tab).catch(() => {});
+  }
+
+  function formatActiveDocument() {
+    const tab = activeTab();
+    if (!tab) return Promise.resolve();
+    return formatDocument(tab);
+  }
+
+  async function formatDocument(tab) {
+    if (!tab || tab.binary || tab.error) return;
+    const language = Core.lspLanguageForPath(tab.path);
+    if (!language) {
+      setStatusMessage('Formatting is available for Rust and JavaScript/TypeScript files.', 'error');
+      return;
+    }
+    const ready = await ensureTabLspReady(tab, 'Format document');
+    if (!ready || !tab.lsp) return;
+    if (tab.lsp.features && tab.lsp.features.formatting === false) {
+      setStatusMessage((tab.lsp.server || Core.lspServerName(language) || 'The language server')
+        + ' does not support formatting.', 'error');
+      return;
+    }
+    const pane = state.panes[tab.pane];
+    const tabSize = Number(pane ? pane.cm.getOption('tabSize') : 2) || 2;
+    const insertSpaces = pane ? !pane.cm.getOption('indentWithTabs') : true;
+    const sessionId = tab.lsp.sessionId;
+    setStatusMessage('Formatting ' + tab.rel + '…');
+    try {
+      const result = await N.lsp.format(sessionId, tab.path, tabSize, insertSpaces);
+      if (!state.files.has(tab.key) || !tab.lsp || tab.lsp.sessionId !== sessionId) return;
+      const edits = Core.normalizeTextEdits(result);
+      if (!edits.length) {
+        setStatusMessage(tab.name + ' is already formatted.', 'ok');
+        return;
+      }
+      applyEditsToTab(tab, edits);
+      setStatusMessage('Formatted ' + tab.rel + ' with ' + (tab.lsp.server || Core.lspServerName(language)) + '.', 'ok');
+    } catch (err) {
+      setStatusMessage('Formatting failed: ' + errText(err), 'error');
+    }
+  }
+
+  // ---------------------------------------------------------------------------
   // Public interface
   // ---------------------------------------------------------------------------
 
@@ -2668,6 +4248,8 @@
       updateStatus();
     });
     checkDiskChanges();
+    activateLspForTab(activeTab());
+    if (state.lsp.problemsOpen) updateProblemsUi();
   }
 
   N.editor = {

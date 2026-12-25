@@ -118,3 +118,144 @@ test('task references include path, line range, snippet and respect the descript
   assert.ok(onlyCapped.length <= 4000);
   assert.match(onlyCapped, /Editor reference: src\/app\.js/);
 });
+
+test('LSP language selection covers Rust and JavaScript/TypeScript', () => {
+  const core = loadCore();
+  assert.equal(core.lspLanguageForPath('src/main.rs'), 'rust');
+  assert.equal(core.lspLanguageForPath('src/app.ts'), 'typescript');
+  assert.equal(core.lspLanguageForPath('src/app.tsx'), 'typescript');
+  assert.equal(core.lspLanguageForPath('src/app.mjs'), 'typescript');
+  assert.equal(core.lspLanguageForPath('src/app.py'), null);
+  assert.equal(core.lspLanguageIdForPath('src/main.rs'), 'rust');
+  assert.equal(core.lspLanguageIdForPath('src/app.ts'), 'typescript');
+  assert.equal(core.lspLanguageIdForPath('src/view.tsx'), 'typescriptreact');
+  assert.equal(core.lspLanguageIdForPath('src/view.jsx'), 'javascriptreact');
+  assert.equal(core.lspLanguageIdForPath('src/util.js'), 'javascript');
+  assert.equal(core.lspServerName('rust'), 'rust-analyzer');
+  assert.equal(core.lspServerName('typescript'), 'typescript-language-server');
+});
+
+test('LSP URIs and locations normalize to editor paths', () => {
+  const core = loadCore();
+  assert.equal(core.uriToPath('file:///C:/My%20Project/a%23b.rs'), 'C:/My Project/a#b.rs');
+  assert.equal(core.uriToPath('file:///home/user/app.js'), '/home/user/app.js');
+  assert.equal(core.uriToPath('file://server/share/a.rs'), '//server/share/a.rs');
+  assert.equal(core.uriToPath('untitled:Untitled-1'), 'untitled:Untitled-1');
+  const single = core.normalizeLocations({
+    uri: 'file:///C:/proj/src/main.rs',
+    range: { start: { line: 4, character: 2 }, end: { line: 4, character: 9 } },
+  });
+  assert.equal(single.length, 1);
+  assert.equal(single[0].path, 'C:/proj/src/main.rs');
+  assert.equal(single[0].line, 4);
+  assert.equal(single[0].character, 2);
+  const list = plain(core.normalizeLocations([
+    { uri: 'file:///C:/proj/a.rs', range: { start: { line: 1, character: 0 } } },
+    { uri: 'file:///C:/proj/a.rs', range: { start: { line: 1, character: 0 } } },
+    { targetUri: 'file:///C:/proj/b.rs', targetSelectionRange: { start: { line: 7, character: 3 } }, targetRange: { start: { line: 7, character: 0 } } },
+    { location: { uri: 'file:///C:/proj/c.rs', range: { start: { line: 2, character: 1 } } } },
+  ]));
+  assert.equal(list.length, 3);
+  assert.equal(list[1].path, 'C:/proj/b.rs');
+  assert.equal(list[1].line, 7);
+  assert.equal(list[1].character, 3);
+  assert.equal(list[2].path, 'C:/proj/c.rs');
+});
+
+test('LSP hover and completion payloads are sanitized and bounded', () => {
+  const core = loadCore();
+  const hover = core.normalizeHover({
+    contents: {
+      kind: 'markdown',
+      value: '**fn** `main`\n```rust\nfn main() {}\n```\n<img src=x onerror=alert(1)>',
+    },
+  });
+  assert.ok(hover);
+  assert.match(hover.html, /<strong>fn<\/strong>/);
+  assert.match(hover.html, /<pre class="lsp-code"[^>]*><code>fn main\(\) \{\}<\/code><\/pre>/);
+  assert.ok(hover.html.includes('&lt;img src=x onerror=alert(1)&gt;'));
+  assert.ok(!hover.html.includes('<img'));
+  const plainHover = core.normalizeHover({
+    contents: [{ language: 'rust', value: 'let x: i32' }, { kind: 'plaintext', value: 'docs' }],
+  });
+  assert.match(plainHover.html, /let x: i32/);
+  assert.match(plainHover.html, /<pre class="lsp-plain">docs<\/pre>/);
+  assert.equal(core.normalizeHover(null), null);
+
+  const completions = plain(core.normalizeCompletions({
+    isIncomplete: false,
+    items: [
+      { label: 'println', kind: 3, detail: 'macro', documentation: { kind: 'markdown', value: 'Print' }, sortText: 'b' },
+      {
+        label: 'print',
+        kind: 3,
+        sortText: 'a',
+        insertTextFormat: 2,
+        textEdit: {
+          range: { start: { line: 2, character: 4 }, end: { line: 2, character: 9 } },
+          newText: 'print(${1:value})',
+        },
+      },
+      { label: 'print_docs', insertText: 'print_docs(${1:arg})' },
+    ],
+  }));
+  assert.equal(completions.length, 3);
+  assert.equal(completions[0].label, 'print');
+  assert.equal(completions[0].insertText, 'print(value)');
+  assert.equal(completions[0].edit.range.start.line, 2);
+  assert.equal(completions[0].edit.newText, 'print(value)');
+  assert.equal(completions[1].documentation, 'Print');
+  assert.equal(completions[2].insertText, 'print_docs(arg)');
+  assert.equal(core.snippetToText('${1:name}(${2|a,b|})$3'), 'name(a)');
+  assert.equal(core.completionKindLabel(3), 'Function');
+});
+
+test('LSP diagnostics, workspace edits and text edit application', () => {
+  const core = loadCore();
+  const diagnostics = plain(core.normalizeDiagnostics({
+    uri: 'file:///C:/proj/src/main.rs',
+    diagnostics: [
+      { range: { start: { line: 3, character: 4 }, end: { line: 3, character: 9 } }, message: 'mismatched types', severity: 1, source: 'rustc', code: 'E0308' },
+      { range: { start: { line: 5, character: 0 }, end: { line: 5, character: 1 } }, message: 'unused' },
+    ],
+  }));
+  assert.equal(diagnostics.path, 'C:/proj/src/main.rs');
+  assert.equal(diagnostics.diagnostics.length, 2);
+  assert.equal(diagnostics.diagnostics[0].line, 3);
+  assert.equal(diagnostics.diagnostics[0].message, 'mismatched types');
+  assert.equal(diagnostics.diagnostics[1].severity, 1);
+
+  const fromChanges = plain(core.workspaceEdits({
+    changes: {
+      'file:///C:/proj/src/a.rs': [
+        { range: { start: { line: 0, character: 0 }, end: { line: 0, character: 3 } }, newText: 'new' },
+      ],
+    },
+  }));
+  assert.equal(fromChanges.length, 1);
+  assert.equal(fromChanges[0].path, 'C:/proj/src/a.rs');
+  const fromDocuments = plain(core.workspaceEdits({
+    documentChanges: [
+      {
+        textDocument: { uri: 'file:///C:/proj/src/b.ts', version: 2 },
+        edits: [
+          { range: { start: { line: 1, character: 2 }, end: { line: 1, character: 5 } }, newText: 'bar' },
+        ],
+      },
+      { kind: 'create', uri: 'file:///C:/proj/src/new.ts' },
+    ],
+  }));
+  assert.equal(fromDocuments.length, 1);
+  assert.equal(fromDocuments[0].path, 'C:/proj/src/b.ts');
+
+  const crlf = 'const x = 1;\r\n你好 foo\r\n';
+  const updated = core.applyTextEdits(crlf, [
+    { range: { start: { line: 1, character: 3 }, end: { line: 1, character: 6 } }, newText: 'bar' },
+  ]);
+  assert.equal(updated, 'const x = 1;\r\n你好 bar\r\n');
+  const multi = core.applyTextEdits('abc def ghi', [
+    { range: { start: { line: 0, character: 0 }, end: { line: 0, character: 3 } }, newText: 'X' },
+    { range: { start: { line: 0, character: 8 }, end: { line: 0, character: 11 } }, newText: 'Z' },
+  ]);
+  assert.equal(multi, 'X def Z');
+});

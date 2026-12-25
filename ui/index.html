@@ -219,6 +219,8 @@
               <button id="edit-split" type="button" class="icon" data-icon="columns" title="Split editor into two columns" aria-label="Split editor into two columns" aria-pressed="false"></button>
               <button id="edit-direction" type="button" class="small" title="Text direction for the active file">Dir: Auto</button>
               <button id="edit-attach" type="button" class="small" data-icon-before="message" title="Attach selected text and file path to a project task">Attach to task</button>
+              <button id="edit-format" type="button" class="small" data-icon-before="sparkles" title="Format document with the project's language tool (Shift+Alt+F)">Format</button>
+              <button id="edit-problems" type="button" class="small" data-icon-before="alert" title="Problems and language servers (Ctrl+Shift+M)" aria-pressed="false">Problems <span id="edit-problems-count" class="ed-badge" hidden></span></button>
               <button id="edit-save" type="button" class="icon" data-icon="save" title="Save active file (Ctrl+S)" aria-label="Save active file"></button>
               <button id="edit-save-all" type="button" class="icon" data-icon="save-all" title="Save all changes (Ctrl+Shift+S)" aria-label="Save all changes"></button>
             </header>
@@ -284,10 +286,20 @@
                     </div>
                   </div>
                 </div>
+                <section id="edit-bottom-pane" hidden aria-label="Problems and language results">
+                  <header id="edit-bottom-head">
+                    <span id="edit-bottom-title" class="ed-pane-title">Problems</span>
+                    <span id="edit-bottom-count" class="muted" aria-live="polite"></span>
+                    <div class="spacer"></div>
+                    <button id="edit-bottom-close" type="button" class="icon" data-icon="x" title="Close panel" aria-label="Close panel"></button>
+                  </header>
+                  <div id="edit-bottom-body"></div>
+                </section>
                 <footer id="editor-status">
                   <span id="edit-status-file" class="ed-status-file"></span>
                   <span id="edit-status-msg" class="ed-status-msg" role="status"></span>
                   <div class="spacer"></div>
+                  <button type="button" id="edit-status-lsp" class="ed-status-lsp" hidden></button>
                   <span id="edit-status-dir" class="muted"></span>
                   <span id="edit-status-mode" class="muted"></span>
                   <span id="edit-status-cursor" class="muted"></span>
@@ -302,6 +314,9 @@
                 <div id="edit-quick-note" class="muted"></div>
               </div>
             </div>
+            <div id="edit-hover" class="ed-hover" hidden></div>
+            <div id="edit-complete" class="ed-complete" role="listbox" hidden></div>
+            <div id="edit-context" class="ed-context" role="menu" hidden></div>
           </div>
         </section>
       </div>
@@ -519,6 +534,21 @@
     </menu>
   </dialog>
 
+  <dialog id="rename-dialog">
+    <form id="rename-form" autocomplete="off">
+      <h2>Rename symbol</h2>
+      <p id="rename-note" class="muted"></p>
+      <label>New name
+        <input id="rename-input" dir="auto" required maxlength="200" spellcheck="false" autocomplete="off">
+      </label>
+      <p id="rename-error" class="error" role="alert"></p>
+      <menu>
+        <button type="button" id="rename-cancel">Cancel</button>
+        <button type="submit" id="rename-confirm" class="primary">Rename</button>
+      </menu>
+    </form>
+  </dialog>
+
   <dialog id="attach-dialog">
     <form id="attach-form" autocomplete="off">
       <h2>Attach to a task</h2>
@@ -657,6 +687,7 @@
   <script src="js/ssh.js"></script>
   <script src="js/diff.js"></script>
   <script src="js/editor-core.js"></script>
+  <script src="js/lsp.js"></script>
   <script src="js/editor.js"></script>
   <script src="js/clis-detect.js"></script>
   <script src="js/composer.js"></script>
