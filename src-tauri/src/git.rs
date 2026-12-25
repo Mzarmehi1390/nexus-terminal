@@ -7,6 +7,12 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn git(cwd: &Path, args: &[&str]) -> Result<String, String> {
+    Ok(git_raw(cwd, args)?.trim().to_string())
+}
+
+/// Runs git and returns stdout with no trailing newline, preserving leading
+/// spaces (porcelain status codes depend on them).
+fn git_raw(cwd: &Path, args: &[&str]) -> Result<String, String> {
     let mut cmd = Command::new("git");
     cmd.arg("-C").arg(cwd).args(args);
     #[cfg(windows)]
@@ -28,7 +34,9 @@ fn git(cwd: &Path, args: &[&str]) -> Result<String, String> {
         }
         return Err(err);
     }
-    Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
+    Ok(String::from_utf8_lossy(&out.stdout)
+        .trim_end_matches(|c| c == '\r' || c == '\n')
+        .to_string())
 }
 
 fn valid_name(name: &str) -> bool {
@@ -283,7 +291,7 @@ fn current_branch(path: &Path) -> Result<String, String> {
 }
 
 fn porcelain_status(repo: &Path) -> Result<Vec<(String, String)>, String> {
-    let raw = git(
+    let raw = git_raw(
         repo,
         &["-c", "core.quotePath=false", "status", "--porcelain"],
     )?;
