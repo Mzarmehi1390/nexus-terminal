@@ -134,7 +134,7 @@ impl Utf8Stream {
     }
 }
 
-fn emit_stream(app: AppHandle, id: String, mut reader: impl Read + Send) {
+fn emit_stream(app: AppHandle, id: String, mut reader: impl Read + Send + 'static) {
     std::thread::spawn(move || {
         let mut decoder = Utf8Stream::new();
         let mut buf = [0u8; 4096];
