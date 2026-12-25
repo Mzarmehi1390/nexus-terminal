@@ -10,6 +10,7 @@ mod profiles;
 mod project;
 mod sessions;
 mod system;
+mod watch;
 
 use profiles::Spec;
 use std::sync::Mutex;
@@ -201,6 +202,7 @@ fn main() {
         .manage(system::Monitor::new())
         .manage(browser::BrowserState::default())
         .manage(lsp::LspManager::new())
+        .manage(watch::Watcher::new())
         .invoke_handler(tauri::generate_handler![
             pty_create,
             pty_write,
@@ -250,6 +252,7 @@ fn main() {
             theme_get,
             set_theme,
             notify,
+            watch::watch_set,
             browser_toggle,
             browser_action,
             browser_state
@@ -276,6 +279,7 @@ fn main() {
             }
 
             hooks::spawn_watcher(app.handle().clone());
+            watch::spawn_watcher(app.handle().clone());
             Ok(())
         })
         .build(tauri::generate_context!())

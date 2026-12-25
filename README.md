@@ -21,6 +21,9 @@ Rust backend (`src-tauri/src/`):
 - `hooks.rs`: Claude Code status hooks — one generated settings file and state
   file per session, with a background watcher that emits state changes
 - `git.rs`: worktrees for agents, their changes and the full patch
+- `watch.rs`: event-driven file change tracking for the project folder and
+  agent worktrees — bounded text snapshots that emit before/after change
+  batches
 - `files.rs`: the editor's file service — UTF-8-safe chunked reads, page-by-page
   folder listing, quick-open index, project-wide search and replace, stat and
   atomic metadata for disk-change checks
@@ -39,9 +42,9 @@ Interface (`ui/`):
 - `browser.html`, `browser.css`, `home.html`, `home.css`: the built-in browser's
   toolbar and home page
 - `js/`: the interface modules (core helpers and inline SVG icons, theme, RTL
-  shaping, sessions, collaboration store and helpers, panes, room, agents,
-  composer, search, editor, browser, status, CLIs, worktrees, SSH, diff,
-  settings, shortcuts, persistence, app)
+  shaping, sessions, collaboration store and helpers, live change store and
+  helpers, panes, room, agents, composer, search, editor, browser, status, CLIs,
+  worktrees, SSH, diff, settings, shortcuts, persistence, app)
 - `vendor/`: xterm.js, addon-fit and addon-search, and CodeMirror 5 with its
   search, folding, bracket, comment, mode and syntax modules (MIT)
 
@@ -124,6 +127,16 @@ Interface (`ui/`):
   anything is overwritten or discarded. "Attach to task" adds the selected text
   (or current line), file path and line range straight to a project task's
   description and related files, either as a new task or an existing one.
+- **Live agent changes**: a background watcher follows the project folder and
+  every agent worktree and reports file changes with their before and after
+  text. Changed files appear live on the related task card and in the Agent Room
+  task thread; clicking one opens its before/after comparison in the editor.
+  The editor Changes pane keeps the event history and offers an optional Follow
+  mode that updates the comparison without taking typing focus. Changed lines
+  in the comparison can be selected to send feedback or request a fix from the
+  running agent or board task; edits saved from the editor, shared folders and
+  roots without one clear live owner are marked manual or unknown instead of
+  being attributed to the wrong agent.
 - **Language intelligence (LSP)**: Rust files use `rust-analyzer`; JavaScript and
   TypeScript files use `typescript-language-server` from the project's
   `node_modules` or the global npm folder. Servers start lazily only when a

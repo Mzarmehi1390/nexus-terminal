@@ -7,7 +7,7 @@
   // selection with its file path to a project task.
 
   const N = window.Nexus;
-  const { $, $$, h, icon } = N.util;
+  const { $, $$, h, icon, ago } = N.util;
   const invoke = N.bridge.invoke;
   const Core = N.editorCore;
 
@@ -126,6 +126,24 @@
     attachError: $('#attach-error'),
     attachCancel: $('#attach-cancel'),
     attachConfirm: $('#attach-confirm'),
+    changesBtn: $('#edit-changes'),
+    changesPane: $('#edit-changes-pane'),
+    changesList: $('#edit-changes-list'),
+    changesFollow: $('#edit-changes-follow'),
+    changesClose: $('#edit-changes-close'),
+    changeView: $('#edit-change-view'),
+    changeKind: $('#edit-change-kind'),
+    changeFile: $('#edit-change-file'),
+    changeOrigin: $('#edit-change-origin'),
+    changeTask: $('#edit-change-task'),
+    changeClose: $('#edit-change-close'),
+    changeSelectNote: $('#edit-change-select-note'),
+    changeDiff: $('#edit-change-diff'),
+    changeSelection: $('#edit-change-selection'),
+    changeMessage: $('#edit-change-message'),
+    changeTarget: $('#edit-change-target'),
+    changeSend: $('#edit-change-send'),
+    changeError: $('#edit-change-error'),
   };
 
   const state = {
@@ -188,6 +206,17 @@
       context: false,
       rename: null,
       started: false,
+    },
+    changes: {
+      paneOpen: false,
+      follow: false,
+      subscribed: false,
+      eventId: null,
+      event: null,
+      ops: [],
+      selected: new Set(),
+      anchor: null,
+      sending: false,
     },
   };
 
@@ -532,6 +561,17 @@
     attachEvents();
     startLspEvents();
     paintActivePane();
+    try {
+      state.changes.follow = localStorage.getItem('nexus.changes.follow') === '1';
+    } catch (err) {
+      state.changes.follow = false;
+    }
+    if (els.changesFollow) els.changesFollow.checked = state.changes.follow;
+    if (N.changes && typeof N.changes.subscribe === 'function' && !state.changes.subscribed) {
+      state.changes.subscribed = true;
+      N.changes.subscribe(() => { onChangesUpdated(); });
+    }
+    renderChangesList();
     state.initialized = true;
     state.initializing = false;
     restoreSession().catch(() => {});
@@ -1007,6 +1047,7 @@
     let ok = false;
     try {
       const res = await invoke('editor_write_file', { path: tab.path, text });
+      if (N.changes && typeof N.changes.noteManualWrite === 'function') N.changes.noteManualWrite(tab.path);
       tab.baseline = { mtime_ms: res.mtime_ms || 0, size: res.size || 0 };
       tab.hasBaseline = true;
       tab.loaded = res.size || text.length;
@@ -1991,6 +2032,11 @@
       const files = Array.isArray(res.files_changed) ? res.files_changed.length : 0;
       setSearchStatus('Replaced ' + count + ' ' + (count === 1 ? 'match' : 'matches') + ' in ' + files
         + ' ' + (files === 1 ? 'file' : 'files') + (res.truncated ? ' (stopped at the limit)' : ''), false);
+      if (N.changes && typeof N.changes.noteManualWrite === 'function') {
+        for (const path of Array.isArray(res.files_changed) ? res.files_changed : []) {
+          N.changes.noteManualWrite(path);
+        }
+      }
       await reconcileOpenTabs();
       refresh = true;
     } catch (err) {
@@ -2146,8 +2192,13 @@
     return { content: parts.join(''), total, binary, truncated, missing: false };
   }
 
-  function addDiffRow(container, op) {
+  function addDiffRow(container, op, opIndex, selectable) {
     const row = h('div', 'diff-row ' + (op.type === 'same' ? 'diff-same' : op.type === 'del' ? 'diff-del' : 'diff-add'));
+    if (selectable) {
+      row.classList.add('selectable');
+      if (opIndex != null) row.dataset.index = String(opIndex);
+      row.title = 'Click to select this line for feedback';
+    }
     row.append(
       h('span', 'diff-no', op.oldLine == null ? '' : String(op.oldLine)),
       h('span', 'diff-no', op.newLine == null ? '' : String(op.newLine)),
@@ -2157,6 +2208,7 @@
     text.setAttribute('dir', 'auto');
     row.appendChild(text);
     container.appendChild(row);
+    return row;
   }
 
   function renderConflictDiff(ops) {
@@ -2345,6 +2397,8 @@
     updateRootUi();
     loadTree();
     saveSessionSoon();
+    if (state.changes.eventId) closeChange();
+    if (N.changes && typeof N.changes.refreshRoots === 'function') N.changes.refreshRoots().catch(() => {});
     checkDiskChanges();
   }
 
@@ -2737,6 +2791,13 @@
     els.attachTarget.addEventListener('change', () => {
       els.attachConfirm.textContent = els.attachTarget.value ? 'Attach to task' : 'Create task';
     });
+
+    els.changesBtn.addEventListener('click', () => toggleChangesPane(!state.changes.paneOpen));
+    els.changesClose.addEventListener('click', () => toggleChangesPane(false));
+    els.changesFollow.addEventListener('change', () => setFollowChanges(!!els.changesFollow.checked));
+    els.changeClose.addEventListener('click', closeChange);
+    els.changeDiff.addEventListener('click', onChangeRowClick);
+    els.changeSend.addEventListener('click', () => { sendChangeFeedback().catch(() => {}); });
     els.attachForm.addEventListener('submit', (event) => {
       event.preventDefault();
       const ref = state.attachRef;
@@ -4257,6 +4318,294 @@
   }
 
   // ---------------------------------------------------------------------------
+  // Agent changes: event list, before/after diff and line feedback
+  // ---------------------------------------------------------------------------
+
+  function changeKindLabel(kind) {
+    if (kind === 'created') return 'Added';
+    if (kind === 'deleted') return 'Deleted';
+    return 'Modified';
+  }
+
+  function changeTaskLabel(event) {
+    if (!event) return '';
+    if (event.boardTaskId) return 'Task: ' + (event.boardTaskTitle || 'Project task');
+    if (event.collabTaskId && N.collab && typeof N.collab.taskById === 'function') {
+      const task = N.collab.taskById(event.collabTaskId);
+      if (task) return 'Task: ' + task.title;
+    }
+    return '';
+  }
+
+  function toggleChangesPane(open) {
+    state.changes.paneOpen = !!open;
+    els.changesPane.hidden = !state.changes.paneOpen;
+    els.changesBtn.classList.toggle('on', state.changes.paneOpen);
+    els.changesBtn.setAttribute('aria-pressed', state.changes.paneOpen ? 'true' : 'false');
+    if (state.changes.paneOpen) renderChangesList();
+    resizeCms();
+  }
+
+  function setFollowChanges(value) {
+    state.changes.follow = !!value;
+    if (els.changesFollow) els.changesFollow.checked = state.changes.follow;
+    try {
+      localStorage.setItem('nexus.changes.follow', state.changes.follow ? '1' : '0');
+    } catch (err) {
+      // The choice lasts until the app closes.
+    }
+    if (state.changes.follow) followLatestChange(true);
+  }
+
+  function renderChangesList() {
+    if (!els.changesList) return;
+    els.changesList.replaceChildren();
+    const events = N.changes && typeof N.changes.all === 'function' ? N.changes.all() : [];
+    if (!events.length) {
+      const empty = h('div', 'ed-changes-empty');
+      empty.append(
+        h('p', '', 'No file changes yet.'),
+        h('p', 'muted', 'Edits in the project folder and agent worktrees appear here as they happen.'),
+      );
+      els.changesList.appendChild(empty);
+      return;
+    }
+    for (const event of events.slice(0, 160)) {
+      const item = h('button', 'change-event' + (state.changes.eventId === event.id ? ' active' : ''));
+      item.type = 'button';
+      item.title = (event.rel || event.path) + ' — ' + changeKindLabel(event.kind);
+      const top = h('span', 'change-event-top');
+      top.append(
+        h('span', 'change-event-dot kind-' + event.kind),
+        h('span', 'change-event-file', event.rel || Core.baseName(event.path)),
+      );
+      const metaText = [N.changes.originLabel(event), changeTaskLabel(event), ago(event.at)]
+        .filter(Boolean).join(' · ');
+      item.append(top, h('span', 'change-event-meta muted', metaText));
+      item.addEventListener('click', () => { openChange(event.id, { reveal: false }); });
+      els.changesList.appendChild(item);
+    }
+  }
+
+  function followLatestChange(force) {
+    if (!state.changes.follow || !state.initialized) return;
+    if (N.store.view !== 'editor' || document.hidden) return;
+    if (document.querySelector('dialog[open]')) return;
+    const active = document.activeElement;
+    if (active && els.changeView && els.changeView.contains(active)) return;
+    const latest = N.changes && typeof N.changes.latest === 'function' ? N.changes.latest() : null;
+    if (!latest) return;
+    if (!force && latest.id === state.changes.eventId) return;
+    openChange(latest.id, { follow: true });
+  }
+
+  function onChangesUpdated() {
+    if (!state.initialized) return;
+    renderChangesList();
+    if (state.changes.eventId) {
+      const event = N.changes && N.changes.findEvent ? N.changes.findEvent(state.changes.eventId) : null;
+      if (!event) closeChange();
+    }
+    followLatestChange(false);
+  }
+
+  function resetChangeSelection() {
+    state.changes.selected = new Set();
+    state.changes.anchor = null;
+  }
+
+  function openChange(eventId, opts = {}) {
+    if (!N.changes || typeof N.changes.findEvent !== 'function') return false;
+    const event = N.changes.findEvent(eventId);
+    if (!event) return false;
+    if (!state.initialized) initialize();
+    const current = state.changes;
+    current.eventId = event.id;
+    current.event = event;
+    current.ops = Core.diffLines(event.before || '', event.after || '');
+    current.sending = false;
+    resetChangeSelection();
+    els.changeView.hidden = false;
+    els.changeKind.textContent = changeKindLabel(event.kind);
+    els.changeKind.className = 'change-kind change-' + event.kind;
+    els.changeFile.textContent = event.rel || event.path;
+    els.changeFile.title = event.path || event.rel || '';
+    els.changeOrigin.textContent = N.changes.originLabel(event);
+    els.changeOrigin.className = 'change-origin origin-' + event.origin;
+    els.changeTask.textContent = changeTaskLabel(event);
+    els.changeError.textContent = '';
+    els.changeMessage.value = '';
+    renderChangeDiff();
+    paintChangeSelection();
+    renderChangesList();
+    resizeCms();
+    return true;
+  }
+
+  function closeChange() {
+    state.changes.eventId = null;
+    state.changes.event = null;
+    state.changes.ops = [];
+    state.changes.sending = false;
+    resetChangeSelection();
+    if (els.changeView) els.changeView.hidden = true;
+    if (els.changeDiff) els.changeDiff.replaceChildren();
+    renderChangesList();
+    resizeCms();
+  }
+
+  function renderChangeDiff() {
+    const container = els.changeDiff;
+    container.replaceChildren();
+    const ops = state.changes.ops || [];
+    const selected = state.changes.selected instanceof Set ? state.changes.selected : new Set();
+    let rows = 0;
+    let capped = false;
+    let sameRun = [];
+    const emit = (op, index) => {
+      if (rows >= DIFF_ROW_LIMIT) {
+        capped = true;
+        return;
+      }
+      const selectable = op.type !== 'same';
+      const row = addDiffRow(container, op, selectable ? index : null, selectable);
+      if (selectable && selected.has(index)) row.classList.add('selected');
+      rows += 1;
+    };
+    const flushSame = () => {
+      if (!sameRun.length) return;
+      const group = sameRun;
+      sameRun = [];
+      if (group.length > 8) {
+        group.slice(0, 2).forEach((entry) => emit(entry.op, entry.index));
+        const skipped = group.length - 4;
+        if (!capped) {
+          container.appendChild(h('div', 'diff-note muted', '\u2026 ' + skipped + ' unchanged '
+            + (skipped === 1 ? 'line' : 'lines') + ' \u2026'));
+          rows += 1;
+        }
+        group.slice(-2).forEach((entry) => emit(entry.op, entry.index));
+      } else {
+        group.forEach((entry) => emit(entry.op, entry.index));
+      }
+    };
+    for (let i = 0; i < ops.length; i += 1) {
+      if (rows >= DIFF_ROW_LIMIT) {
+        capped = true;
+        break;
+      }
+      const op = ops[i];
+      if (op.type === 'same') {
+        sameRun.push({ op, index: i });
+        continue;
+      }
+      flushSame();
+      emit(op, i);
+    }
+    if (!capped) flushSame();
+    if (capped) container.appendChild(h('div', 'diff-note muted', 'Comparison shortened — the files are larger than this view.'));
+    if (!ops.length) container.appendChild(h('div', 'diff-note muted', 'No text difference between before and after.'));
+  }
+
+  function onChangeRowClick(event) {
+    const row = event.target && event.target.closest ? event.target.closest('.diff-row.selectable') : null;
+    if (!row) return;
+    const index = Number(row.dataset.index);
+    if (!Number.isInteger(index)) return;
+    const selectable = [];
+    (state.changes.ops || []).forEach((op, i) => {
+      if (op.type !== 'same') selectable.push(i);
+    });
+    const pos = selectable.indexOf(index);
+    if (pos < 0) return;
+    const current = state.changes.selected instanceof Set ? state.changes.selected : new Set();
+    if (event.shiftKey && state.changes.anchor != null) {
+      const anchorPos = selectable.indexOf(state.changes.anchor);
+      if (anchorPos >= 0) {
+        const lo = Math.min(anchorPos, pos);
+        const hi = Math.max(anchorPos, pos);
+        state.changes.selected = new Set(selectable.slice(lo, hi + 1));
+      } else {
+        state.changes.selected = new Set([index]);
+        state.changes.anchor = index;
+      }
+    } else if (current.has(index) && current.size === 1) {
+      state.changes.selected = new Set();
+      state.changes.anchor = null;
+    } else {
+      state.changes.selected = new Set([index]);
+      state.changes.anchor = index;
+    }
+    paintChangeSelection();
+  }
+
+  function currentSelectionInfo() {
+    if (!state.changes.event) return null;
+    return Core.selectedRange(state.changes.ops || [], state.changes.selected || new Set());
+  }
+
+  function paintChangeSelection() {
+    if (!els.changeDiff) return;
+    const selected = state.changes.selected instanceof Set ? state.changes.selected : new Set();
+    for (const row of els.changeDiff.querySelectorAll('.diff-row.selectable')) {
+      const index = Number(row.dataset.index);
+      row.classList.toggle('selected', selected.has(index));
+    }
+    const info = currentSelectionInfo();
+    const event = state.changes.event;
+    if (!event) {
+      els.changeSelection.textContent = 'Select a change event to compare it.';
+      els.changeTarget.textContent = '';
+      els.changeSend.disabled = true;
+      return;
+    }
+    if (!info) {
+      els.changeSelection.textContent = 'Select changed lines in the diff to send feedback.';
+      els.changeTarget.textContent = '';
+      els.changeSend.disabled = true;
+      return;
+    }
+    const range = info.startLine === info.endLine
+      ? 'line ' + info.startLine
+      : 'lines ' + info.startLine + '\u2013' + info.endLine;
+    els.changeSelection.textContent = 'Selected ' + range + ' (' + (info.side === 'before' ? 'before' : 'after')
+      + ') of ' + (event.rel || event.path);
+    const target = N.changes && typeof N.changes.describeTarget === 'function'
+      ? N.changes.describeTarget(event)
+      : { available: false, label: '' };
+    els.changeTarget.textContent = target.label || '';
+    els.changeSend.disabled = !!state.changes.sending || !target.available;
+  }
+
+  async function sendChangeFeedback() {
+    const current = state.changes;
+    const event = current.event;
+    if (!event || current.sending) return;
+    const info = currentSelectionInfo();
+    if (!info) return;
+    current.sending = true;
+    els.changeError.textContent = '';
+    paintChangeSelection();
+    try {
+      const result = await N.changes.requestFix(event.id, {
+        startLine: info.startLine,
+        endLine: info.endLine,
+        lines: info.lines,
+      }, els.changeMessage.value);
+      els.changeMessage.value = '';
+      resetChangeSelection();
+      renderChangeDiff();
+      paintChangeSelection();
+      setStatusMessage('Feedback on ' + (event.rel || event.path) + ' sent to ' + result.to + '.', 'ok');
+    } catch (err) {
+      els.changeError.textContent = errText(err);
+    } finally {
+      current.sending = false;
+      paintChangeSelection();
+    }
+  }
+
+  // ---------------------------------------------------------------------------
   // Public interface
   // ---------------------------------------------------------------------------
 
@@ -4290,11 +4639,14 @@
     checkDiskChanges();
     activateLspForTab(activeTab());
     if (state.lsp.problemsOpen) updateProblemsUi();
+    if (state.changes.follow) followLatestChange(false);
   }
 
   N.editor = {
     show,
     fitActive: resizeCms,
     open: (path) => openFile(path, { pane: state.split ? state.activePane : 0, focus: true }),
+    openChange,
+    root: () => state.root,
   };
 })();

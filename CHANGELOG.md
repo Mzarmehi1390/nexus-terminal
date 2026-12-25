@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased — live agent changes in the editor
+
+- Added a backend file watcher for the project folder and every agent worktree
+  that emits batched before/after change events with the file text, independent
+  of Git and bounded by file, size and payload limits.
+- Added a change store that attributes edits to an exclusive live agent worktree,
+  a board task worktree or a recent editor save, and marks shared folders,
+  stopped agents and ambiguous roots as unknown or manual origin instead of
+  guessing an agent.
+- The board task cards and Agent Room task threads now list their changed files
+  live; selecting a file opens its before/after comparison in the editor.
+- Added an editor Changes pane with the event history, an optional Follow mode
+  that updates the comparison without taking typing focus, and line selection
+  in the comparison to send feedback or request a fix from the live agent or
+  board task assigned to that change.
+- Added tests for change normalization, origin attribution, changed-file
+  grouping, line feedback prompts, the change store, watcher snapshots and the
+  new interface markup.
+
 ## Unreleased — Agent Room collaboration hub
 
 - Agent cards now show role, responsibility scope, current task, last event and

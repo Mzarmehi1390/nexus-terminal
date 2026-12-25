@@ -292,6 +292,7 @@
               <button id="edit-split" type="button" class="icon" data-icon="columns" title="Split editor into two columns" aria-label="Split editor into two columns" aria-pressed="false"></button>
               <button id="edit-direction" type="button" class="small" title="Text direction for the active file">Dir: Auto</button>
               <button id="edit-attach" type="button" class="small" data-icon-before="message" title="Attach selected text and file path to a project task">Attach to task</button>
+              <button id="edit-changes" type="button" class="small" data-icon-before="compare" title="Track file changes from the project folder and agent worktrees" aria-pressed="false">Changes</button>
               <button id="edit-format" type="button" class="small" data-icon-before="sparkles" title="Format document with the project's language tool (Shift+Alt+F)">Format</button>
               <button id="edit-problems" type="button" class="small" data-icon-before="alert" title="Problems and language servers (Ctrl+Shift+M)" aria-pressed="false">Problems <span id="edit-problems-count" class="ed-badge" hidden></span></button>
               <button id="edit-save" type="button" class="icon" data-icon="save" title="Save active file (Ctrl+S)" aria-label="Save active file"></button>
@@ -329,6 +330,17 @@
                 </div>
                 <div id="edit-search-results"></div>
               </aside>
+              <aside id="edit-changes-pane" aria-label="Agent changes" hidden>
+                <div class="ed-pane-head">
+                  <span class="ed-pane-title">Changes</span>
+                  <div class="spacer"></div>
+                  <label class="ed-check ed-follow" title="Show the newest change automatically without taking typing focus">
+                    <input type="checkbox" id="edit-changes-follow"><span>Follow</span>
+                  </label>
+                  <button id="edit-changes-close" type="button" class="icon" data-icon="x" title="Close changes" aria-label="Close changes"></button>
+                </div>
+                <div id="edit-changes-list"></div>
+              </aside>
               <div id="editor-work">
                 <div id="edit-findbar" hidden>
                   <input id="edit-find-input" dir="auto" placeholder="Find" spellcheck="false" autocomplete="off" aria-label="Find in file">
@@ -342,6 +354,32 @@
                   <button id="edit-replace-all" type="button" class="small" title="Replace all in this file">All</button>
                   <button id="edit-find-close" type="button" class="icon" data-icon="x" title="Close find" aria-label="Close find"></button>
                 </div>
+                <section id="edit-change-view" hidden aria-label="Change before and after">
+                  <header id="edit-change-head">
+                    <span id="edit-change-kind" class="change-kind"></span>
+                    <span id="edit-change-file" class="ed-change-file" dir="ltr"></span>
+                    <span id="edit-change-origin" class="change-origin"></span>
+                    <div class="spacer"></div>
+                    <span id="edit-change-task" class="muted"></span>
+                    <button id="edit-change-close" type="button" class="icon" data-icon="x" title="Close change view" aria-label="Close change view"></button>
+                  </header>
+                  <div class="conflict-legend ed-change-legend">
+                    <span class="diff-chip diff-chip-del">− Before</span>
+                    <span class="diff-chip diff-chip-add">+ After</span>
+                    <span id="edit-change-select-note" class="muted">Click changed lines to select them for feedback.</span>
+                  </div>
+                  <div id="edit-change-diff" class="conflict-diff ed-change-diff" dir="ltr"></div>
+                  <div id="edit-change-feedback">
+                    <div id="edit-change-selection" class="muted">Select changed lines in the diff to send feedback.</div>
+                    <textarea id="edit-change-message" rows="2" dir="auto" spellcheck="false" placeholder="What should the agent fix in the selected lines?"></textarea>
+                    <div class="ed-change-actions">
+                      <span id="edit-change-target" class="muted"></span>
+                      <div class="spacer"></div>
+                      <button type="button" id="edit-change-send" class="small primary" data-icon-before="send" disabled>Request fix</button>
+                    </div>
+                    <p id="edit-change-error" class="error" role="alert"></p>
+                  </div>
+                </section>
                 <div id="editor-panes">
                   <div class="edit-pane" data-pane="0">
                     <div class="edit-pane-tabs" role="tablist" aria-label="Open files"></div>
@@ -831,6 +869,8 @@
   <script src="js/sessions.js"></script>
   <script src="js/collab-core.js"></script>
   <script src="js/collab.js"></script>
+  <script src="js/changes-core.js"></script>
+  <script src="js/changes.js"></script>
   <script src="js/keys.js"></script>
   <script src="js/view.js"></script>
   <script src="js/agents.js"></script>

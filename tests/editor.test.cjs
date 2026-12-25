@@ -14,7 +14,8 @@ const editorSrc = readFileSync(path.join(ui, 'js/editor.js'), 'utf8');
 
 test('interface scripts parse as valid JavaScript', () => {
   const files = [
-    'core.js', 'sessions.js', 'agents.js', 'collab-core.js', 'collab.js', 'room.js',
+    'core.js', 'sessions.js', 'agents.js', 'collab-core.js', 'collab.js',
+    'changes-core.js', 'changes.js', 'room.js',
     'editor-core.js', 'lsp.js', 'editor.js', 'view.js', 'app.js', 'keys.js', 'board.js', 'plan.js',
   ];
   for (const name of files) {
@@ -50,7 +51,7 @@ test('index.html has unique IDs and every editor ID selector exists', () => {
     assert.ok(!ids.has(match[1]), 'duplicate id: ' + match[1]);
     ids.add(match[1]);
   }
-  for (const file of ['editor.js', 'view.js', 'room.js', 'collab.js', 'app.js']) {
+  for (const file of ['editor.js', 'view.js', 'room.js', 'collab.js', 'changes.js', 'app.js']) {
     const source = readFileSync(path.join(ui, 'js', file), 'utf8');
     const selRe = /\$\('#([A-Za-z0-9_-]+)'\)/g;
     while ((match = selRe.exec(source))) {
@@ -74,6 +75,23 @@ test('index.html has unique IDs and every editor ID selector exists', () => {
   assert.ok(ids.has('handoff-dialog'));
   assert.ok(ids.has('room-task-dialog'));
   assert.ok(ids.has('agent-profile-dialog'));
+  assert.ok(ids.has('edit-changes'));
+  assert.ok(ids.has('edit-changes-pane'));
+  assert.ok(ids.has('edit-changes-list'));
+  assert.ok(ids.has('edit-changes-follow'));
+  assert.ok(ids.has('edit-change-view'));
+  assert.ok(ids.has('edit-change-diff'));
+  assert.ok(ids.has('edit-change-file'));
+  assert.ok(ids.has('edit-change-kind'));
+  assert.ok(ids.has('edit-change-origin'));
+  assert.ok(ids.has('edit-change-task'));
+  assert.ok(ids.has('edit-change-selection'));
+  assert.ok(ids.has('edit-change-message'));
+  assert.ok(ids.has('edit-change-target'));
+  assert.ok(ids.has('edit-change-send'));
+  assert.ok(ids.has('edit-change-error'));
+  assert.ok(ids.has('edit-change-close'));
+  assert.ok(ids.has('edit-changes-close'));
 });
 
 test('icons used by the editor and markup exist in core.js', () => {

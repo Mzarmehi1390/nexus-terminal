@@ -491,6 +491,7 @@
     saveBoards();
     N.store.view = 'project';
     if (N.view) N.view.render();
+    if (N.changes && typeof N.changes.refreshRoots === 'function') N.changes.refreshRoots().catch(() => {});
   }
 
   function addDialogRelatedFile(file) {
@@ -768,6 +769,9 @@
     const files = h('span', 'task-files');
     meta.append(owner, location, updated, deps, files);
 
+    const changes = h('div', 'task-changes');
+    changes.hidden = true;
+
     const wait = h('div', 'task-wait');
     wait.append(icon('alert'), h('span', '', 'Agent needs input before it can continue.'));
     const error = h('p', 'task-error error');
@@ -800,7 +804,7 @@
     });
     actions.append(runBtn, readyBtn, stopBtn, closeBtn);
 
-    root.append(top, title, desc, acceptance, meta, wait, error, outputWrap, replyWrap, actions);
+    root.append(top, title, desc, acceptance, meta, changes, wait, error, outputWrap, replyWrap, actions);
 
     const choose = () => selectTask(task);
     root.addEventListener('click', (e) => {
@@ -844,9 +848,47 @@
 
     return {
       root, statusEl, priorityEl, editBtn, title, desc, acceptance, accText,
-      owner, location, updated, deps, files, wait, error, output, replyWrap, replyInput,
+      owner, location, updated, deps, files, changes, wait, error, output, replyWrap, replyInput,
       replySend, runBtn, readyBtn, stopBtn, closeBtn,
     };
+  }
+
+  function paintTaskChanges(task, container) {
+    if (!container) return;
+    const files = N.changes && typeof N.changes.filesForBoardTask === 'function'
+      ? N.changes.filesForBoardTask(task.id)
+      : [];
+    const sig = files.map((file) => file.id + '|' + file.origin).join(',');
+    if (container.dataset && container.dataset.changesSig === sig) return;
+    if (container.dataset) container.dataset.changesSig = sig;
+    container.replaceChildren();
+    container.hidden = !files.length;
+    if (!files.length) return;
+    const head = h('div', 'task-changes-head');
+    head.append(
+      h('span', 'task-label', 'Changed files'),
+      h('span', 'muted', files.length + (files.length === 1 ? ' file' : ' files')),
+    );
+    container.appendChild(head);
+    const list = h('div', 'task-change-list');
+    for (const file of files.slice(0, 8)) {
+      const chip = h('button', 'task-change-chip origin-' + file.origin);
+      chip.type = 'button';
+      const kindText = file.kind === 'created' ? 'added' : file.kind === 'deleted' ? 'deleted' : 'modified';
+      const origin = N.changes.originLabel ? N.changes.originLabel(file) : file.origin;
+      chip.title = (file.rel || file.path) + ' — ' + kindText + ' · ' + origin + ' — click to compare before and after';
+      chip.append(
+        h('span', 'task-change-kind', file.kind === 'created' ? '+' : file.kind === 'deleted' ? '\u2212' : '~'),
+        h('span', 'task-change-file', file.rel || file.path),
+      );
+      chip.addEventListener('click', (event) => {
+        event.stopPropagation();
+        if (N.changes && typeof N.changes.openEvent === 'function') N.changes.openEvent(file.id, { reveal: true });
+      });
+      list.appendChild(chip);
+    }
+    if (files.length > 8) list.appendChild(h('span', 'muted', '+' + (files.length - 8) + ' more'));
+    container.appendChild(list);
   }
 
   function patchCard(task) {
@@ -896,6 +938,7 @@
     set(refs.files, related.length ? 'Files: ' + filePreview : '');
     refs.files.hidden = !related.length;
     refs.files.title = related.join('\n');
+    paintTaskChanges(task, refs.changes);
 
     refs.wait.hidden = task.status !== 'waiting_input';
     refs.readyBtn.hidden = !live || !rt.paused;
@@ -1500,6 +1543,7 @@
         task.branch = 'nexus/' + task.worktreeName;
         task.updatedAt = Date.now();
         saveBoards();
+        if (N.changes && typeof N.changes.refreshRoots === 'function') N.changes.refreshRoots().catch(() => {});
         if (currentBoard() === board) {
           if (cards.has(task.id)) patchCard(task);
           paintTerminalHeader();
@@ -2702,5 +2746,62 @@
     show,
     fitActive,
     tick,
+    changesContext: () => {
+      const board = currentBoard();
+      if (!board) return null;
+      const tasks = [];
+      let activeTaskId = '';
+      for (const task of board.tasks) {
+        const rt = runtimes.get(task.id);
+        const live = !!(rt && rt.session && !rt.handled && !rt.session.exited && rt.boardKey === board.key);
+        if (!board.is_git && live && !activeTaskId) activeTaskId = task.id;
+        if (task.status === 'done' && !task.worktree) continue;
+        if (tasks.length >= 60) break;
+        tasks.push({
+          id: task.id,
+          title: task.title,
+          worktree: task.worktree || '',
+          active: live,
+          sessionId: live && rt.session ? rt.session.id : '',
+          assigneeName: task.assignee ? task.assignee.name : '',
+        });
+      }
+      return { path: board.path, isGit: !!board.is_git, activeTaskId, tasks };
+    },
+    refreshChanges: () => {
+      const board = currentBoard();
+      if (!board) return;
+      for (const task of board.tasks) {
+        if (cards.has(task.id)) patchCard(task);
+      }
+    },
+    sendTaskFeedback: async (taskId, message) => {
+      const board = currentBoard();
+      const task = board ? board.tasks.find((item) => item.id === taskId) : null;
+      if (!task) throw new Error('Task not found.');
+      const rt = runtimes.get(task.id);
+      if (!rt || !rt.session || rt.handled || rt.session.exited) {
+        throw new Error('The task agent is not running.');
+      }
+      try {
+        await N.sessions.deliver(rt.session, message);
+      } catch (err) {
+        throw new Error('Could not send the feedback: ' + errorText(err));
+      }
+      if (rt.handled || task._run !== rt.run || task.status === 'done') {
+        throw new Error('The task agent is no longer running.');
+      }
+      task.status = 'running';
+      task.error = '';
+      task.lastActivity = Date.now();
+      task.updatedAt = Date.now();
+      saveBoards();
+      if (currentBoard() === board) {
+        if (cards.has(task.id)) patchCard(task);
+        paintCounts();
+        paintTerminalHeader();
+      }
+      return task.assignee ? task.assignee.name : task.title;
+    },
   };
 })();

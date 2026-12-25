@@ -573,6 +573,29 @@
       filesBlock.appendChild(list);
       els.threadDetails.appendChild(filesBlock);
     }
+    const changedFiles = N.changes && typeof N.changes.filesForCollabTask === 'function'
+      ? N.changes.filesForCollabTask(task.id)
+      : [];
+    if (changedFiles.length) {
+      const changesBlock = h('div', 'thread-detail-block');
+      changesBlock.appendChild(h('span', 'task-label', 'Changed files'));
+      const list = h('div', 'thread-file-list');
+      for (const file of changedFiles.slice(0, 12)) {
+        const chip = h('button', 'file-chip task-change-chip origin-' + file.origin);
+        chip.type = 'button';
+        const prefix = file.kind === 'created' ? '+ ' : file.kind === 'deleted' ? '\u2212 ' : '';
+        chip.textContent = prefix + (file.rel || file.path);
+        const origin = N.changes.originLabel ? N.changes.originLabel(file) : file.origin;
+        chip.title = origin + ' — click to compare before and after';
+        chip.addEventListener('click', () => {
+          if (N.changes && typeof N.changes.openEvent === 'function') N.changes.openEvent(file.id, { reveal: true });
+        });
+        list.appendChild(chip);
+      }
+      if (changedFiles.length > 12) list.appendChild(h('span', 'muted', '+' + (changedFiles.length - 12) + ' more'));
+      changesBlock.appendChild(list);
+      els.threadDetails.appendChild(changesBlock);
+    }
     if (task.summary) {
       const summary = h('div', 'thread-detail-block');
       summary.append(h('span', 'task-label', 'Latest handoff summary'), h('p', 'thread-summary', task.summary));
@@ -1154,6 +1177,14 @@
     hideMentionMenu(els.threadMentions, 'thread');
   });
 
+  function refreshChanges() {
+    if (document.body.dataset.view !== 'room') return;
+    const data = N.collab.getData();
+    const task = data.activeTaskId ? N.collab.taskById(data.activeTaskId) : null;
+    if (state.collabTab !== 'tasks' || !task) return;
+    if (els.threadView && !els.threadView.hidden) renderThread(task);
+  }
+
   N.collab.subscribe(() => {
     if (document.body.dataset.view === 'room') {
       update();
@@ -1161,5 +1192,5 @@
     }
   });
 
-  N.room = { build, update };
+  N.room = { build, update, refreshChanges };
 })();

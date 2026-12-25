@@ -137,3 +137,31 @@ body[data-view="project"] :is(#composer, #toggle-composer) { display: none; }
   #project-board { flex-basis: 280px; }
   #board-divider { display: none; }
 }
+
+
+/* Changed files attached to a task card */
+.task-changes { display: flex; flex-direction: column; gap: 4px; }
+.task-changes[hidden] { display: none !important; }
+.task-changes-head { display: flex; align-items: baseline; gap: 8px; font-size: 12px; }
+.task-change-list { display: flex; flex-wrap: wrap; gap: 4px; }
+
+#project .task-changes .task-change-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px;
+  min-height: 24px;
+  max-width: 100%;
+  padding: 0 7px;
+  color: var(--text);
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  font: 11px/1.4 var(--font-mono);
+}
+
+#project .task-changes .task-change-chip:hover { border-color: var(--accent); color: var(--accent); }
+.task-change-kind { flex: none; color: var(--muted); }
+.task-change-chip.origin-manual { border-color: var(--warn); }
+.task-change-chip.origin-unknown { border-style: dashed; }
+.task-change-file { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

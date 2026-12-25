@@ -157,6 +157,7 @@
       term.write(`\r\n\x1b[31m${s.startError}\x1b[0m\r\n`);
     }
     N.agents.tick();
+    if (N.changes && typeof N.changes.refreshRoots === 'function') N.changes.refreshRoots().catch(() => {});
     return s;
   }
 
@@ -176,6 +177,7 @@
     s.pane.remove();
     if (s.tab) s.tab.remove();
     list.splice(idx, 1);
+    if (N.changes && typeof N.changes.refreshRoots === 'function') N.changes.refreshRoots().catch(() => {});
 
     if (s.owner) {
       if (s.card) s.card = null;

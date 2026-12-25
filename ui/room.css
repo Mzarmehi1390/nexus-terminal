@@ -623,3 +623,24 @@
   .room-compose-head { flex-wrap: wrap; }
   .collab-inbox-filters select { flex: 1 1 90px; }
 }
+
+
+/* Changed files linked to a room task thread */
+button.task-change-chip {
+  display: inline-block;
+  max-width: 100%;
+  padding: 1px 6px;
+  color: var(--text);
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  font: 11px/1.5 var(--font-mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+button.task-change-chip:hover { border-color: var(--accent); color: var(--accent); }
+button.task-change-chip.origin-manual { border-color: var(--warn); }
+button.task-change-chip.origin-unknown { border-style: dashed; }
