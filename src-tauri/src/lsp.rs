@@ -79,14 +79,12 @@ struct Session {
 /// Managed Tauri state holding the running language server sessions.
 pub struct LspManager {
     sessions: Mutex<HashMap<String, Arc<Session>>>,
-    next_session: AtomicU64,
 }
 
 impl LspManager {
     pub fn new() -> Self {
         Self {
             sessions: Mutex::new(HashMap::new()),
-            next_session: AtomicU64::new(1),
         }
     }
 
@@ -337,11 +335,6 @@ fn search_dirs(root: &Path, include_project_local: bool) -> Vec<PathBuf> {
     }
     if let Some(pf) = std::env::var_os("ProgramFiles") {
         dirs.push(PathBuf::from(pf).join("nodejs"));
-    }
-    if let Some(local) = std::env::var_os("LOCALAPPDATA") {
-        if let Some(pf) = std::env::var_os("ProgramFiles") {
-            let _ = (&local, &pf);
-        }
     }
     dirs
 }
@@ -1340,18 +1333,18 @@ pub async fn lsp_shutdown(app: AppHandle, session: String) -> Result<(), String>
         let manager = app.state::<LspManager>();
         let found = {
             let mut map = manager.sessions.lock().unwrap();
-            map.remove(&session)
-        };
-        if let Some(session) = found {
-            shutdown_session(&session);
-        } else {
-            let session_id = session;
-            let mut map = manager.sessions.lock().unwrap();
-            if let Some((key, active)) = map.iter().find(|(_, s)| s.id == session_id).map(|(k, s)| (k.clone(), Arc::clone(s))) {
-                map.remove(&key);
-                drop(map);
-                shutdown_session(&active);
+            if let Some(active) = map.remove(&session) {
+                Some(active)
+            } else {
+                let key = map
+                    .iter()
+                    .find(|(_, active)| active.id == session)
+                    .map(|(key, _)| key.clone());
+                key.and_then(|key| map.remove(&key))
             }
+        };
+        if let Some(active) = found {
+            shutdown_session(&active);
         }
         Ok(())
     })

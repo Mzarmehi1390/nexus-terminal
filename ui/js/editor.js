@@ -3260,8 +3260,13 @@
 
   function handleLspDiagnostics(payload) {
     if (!payload || typeof payload.uri !== 'string') return;
-    if (typeof payload.session_id === 'string' && payload.session_id
-        && !state.lsp.sessions.has(payload.session_id)) return;
+    if (typeof payload.root === 'string' && payload.root && state.root) {
+      const rootKey = Core.pathKey(payload.root);
+      const editorKey = Core.pathKey(state.root);
+      const inside = rootKey === editorKey
+        || (editorKey !== '/' && rootKey.startsWith(editorKey + '/'));
+      if (!inside) return;
+    }
     const normalized = Core.normalizeDiagnostics(payload);
     if (!normalized.path) return;
     const key = Core.pathKey(normalized.path);
