@@ -221,6 +221,8 @@
         add(makeError(m[1], m[2], m[3], 'error', lastErrorLine || 'Runtime error', cwd));
         continue;
       }
+      // Other stack frames (Node internals, anonymous frames) are not errors.
+      if (/^at\s+/.test(trimmed)) continue;
 
       // file:line:column: [severity] message  (GCC, Go, ESLint, tsc pretty).
       m = trimmed.match(/^(.+?):(\d+):(\d+):\s*(.*)$/);
