@@ -3264,7 +3264,7 @@
       const rootKey = Core.pathKey(payload.root);
       const editorKey = Core.pathKey(state.root);
       const inside = rootKey === editorKey
-        || (editorKey !== '/' && rootKey.startsWith(editorKey + '/'));
+        || (editorKey === '/' ? rootKey.startsWith('/') : rootKey.startsWith(editorKey + '/'));
       if (!inside) return;
     }
     const normalized = Core.normalizeDiagnostics(payload);
@@ -3336,12 +3336,14 @@
     els.bottomPane.hidden = false;
     renderBottomPanel();
     updateProblemsButton();
+    requestAnimationFrame(resizeCms);
   }
 
   function closeBottomPanel() {
     state.lsp.problemsOpen = false;
     els.bottomPane.hidden = true;
     updateProblemsButton();
+    requestAnimationFrame(resizeCms);
   }
 
   function toggleProblems() {
@@ -3517,6 +3519,7 @@
     els.bottomPane.hidden = false;
     renderBottomPanel();
     updateProblemsButton();
+    requestAnimationFrame(resizeCms);
   }
 
   // ---------------------------------------------------------------------------
@@ -3560,6 +3563,7 @@
     if (!tab || !tab.lsp || !tab.lsp.opened || !tab.lsp.features.hover) return;
     if (event.target && event.target.closest && event.target.closest('.edit-pane-tabs')) return;
     clearHoverTimer();
+    state.lsp.hoverSeq += 1;
     const x = event.clientX;
     const y = event.clientY;
     const pos = pane.cm.coordsChar({ left: x, top: y }, 'window');
