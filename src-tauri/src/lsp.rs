@@ -1055,7 +1055,7 @@ pub async fn lsp_ensure(
     let handle = app.clone();
     run_blocking(move || {
         let manager_state = handle.state::<LspManager>();
-        ensure_result(&handle, manager_state.inner(), &root, &language, file.as_deref())
+        ensure_result(&handle, &manager_state, &root, &language, file.as_deref())
     })
     .await
 }

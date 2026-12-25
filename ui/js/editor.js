@@ -2947,6 +2947,7 @@
       .then((info) => {
         state.lsp.serverPromises.delete(key);
         if (!info || !info.available || !info.session_id) {
+          const wasUnavailable = !!(existing && existing.status === 'unavailable');
           const unavailable = info || {
             language,
             available: false,
@@ -2971,6 +2972,7 @@
             if (unavailable.message) {
               setStatusMessage(unavailable.message + ' Open Problems for setup steps.', 'error');
             }
+            if (!wasUnavailable) openProblemsPanel();
           }
           return unavailable;
         }
@@ -3157,6 +3159,19 @@
     }
   }
 
+  async function flushLspChange(tab) {
+    if (!tab || !tab.lsp || !tab.lsp.opened || !tab.lspTimer) return;
+    clearTimeout(tab.lspTimer);
+    tab.lspTimer = 0;
+    tab.lsp.version += 1;
+    const lsp = tab.lsp;
+    try {
+      await N.lsp.change(lsp.sessionId, tab.path, tab.doc.getValue(), lsp.version);
+    } catch (err) {
+      // The request that follows reports a dead session when it matters.
+    }
+  }
+
   function diagTitle(diag) {
     const severity = diag.severity === 1 ? 'Error' : diag.severity === 2 ? 'Warning' : diag.severity === 3 ? 'Information' : 'Hint';
     let text = severity + ': ' + diag.message;
@@ -3245,6 +3260,8 @@
 
   function handleLspDiagnostics(payload) {
     if (!payload || typeof payload.uri !== 'string') return;
+    if (typeof payload.session_id === 'string' && payload.session_id
+        && !state.lsp.sessions.has(payload.session_id)) return;
     const normalized = Core.normalizeDiagnostics(payload);
     if (!normalized.path) return;
     const key = Core.pathKey(normalized.path);
@@ -3556,6 +3573,8 @@
     const seq = ++state.lsp.hoverSeq;
     const sessionId = tab.lsp.sessionId;
     try {
+      await flushLspChange(tab);
+      if (seq !== state.lsp.hoverSeq || pane.active !== tab) return;
       const result = await N.lsp.hover(sessionId, tab.path, pos.line, pos.ch);
       if (seq !== state.lsp.hoverSeq || pane.active !== tab || !state.files.has(tab.key)) return;
       if (!tab.lsp || tab.lsp.sessionId !== sessionId) return;
@@ -3651,24 +3670,27 @@
       if (!ready) return;
     }
     if (!tab.lsp || !tab.lsp.opened) return;
+    if (tab !== activeTab() || pane.active !== tab) return;
     if (tab.lsp.features && tab.lsp.features.completion === false) {
       if (!opts.auto) setStatusMessage('This language server does not support completion.', 'error');
       return;
     }
+    const sequence = ++state.lsp.completeSeq;
+    await flushLspChange(tab);
+    if (sequence !== state.lsp.completeSeq || tab !== activeTab() || !tab.lsp || !tab.lsp.opened) return;
     const cm = pane.cm;
     const pos = cm.getCursor();
-    const seq = ++state.lsp.completeSeq;
     const sessionId = tab.lsp.sessionId;
     let result;
     try {
       result = await N.lsp.complete(sessionId, tab.path, pos.line, pos.ch);
     } catch (err) {
-      if (seq === state.lsp.completeSeq && !opts.auto) {
+      if (sequence === state.lsp.completeSeq && !opts.auto) {
         setStatusMessage('Completion failed: ' + errText(err), 'error');
       }
       return;
     }
-    if (seq !== state.lsp.completeSeq || tab !== activeTab() || !state.files.has(tab.key)) return;
+    if (sequence !== state.lsp.completeSeq || tab !== activeTab() || !state.files.has(tab.key)) return;
     if (!tab.lsp || tab.lsp.sessionId !== sessionId) return;
     const all = Core.normalizeCompletions(result);
     if (!all.length) {
@@ -3988,10 +4010,14 @@
       return;
     }
     const sessionId = tab.lsp.sessionId;
+    await flushLspChange(tab);
+    if (!tab.lsp || tab.lsp.sessionId !== sessionId) return;
+    const pane = state.panes[tab.pane];
+    const requestPos = pane && pane.active === tab ? pane.cm.getCursor() : pos;
     try {
       const result = kind === 'definition'
-        ? await N.lsp.definition(sessionId, tab.path, pos.line, pos.ch)
-        : await N.lsp.references(sessionId, tab.path, pos.line, pos.ch, true);
+        ? await N.lsp.definition(sessionId, tab.path, requestPos.line, requestPos.ch)
+        : await N.lsp.references(sessionId, tab.path, requestPos.line, requestPos.ch, true);
       if (!state.files.has(tab.key) || !tab.lsp || tab.lsp.sessionId !== sessionId) return;
       const locations = Core.normalizeLocations(result);
       if (!locations.length) {
@@ -4034,18 +4060,21 @@
       return;
     }
     if (tab !== activeTab()) return;
+    await flushLspChange(tab);
+    if (tab !== activeTab() || !tab.lsp) return;
     const pane = state.panes[tab.pane];
     if (!pane) return;
-    const word = pane.cm.getSelection() || wordAtCursor(tab.doc, pos);
+    const cursor = pane.cm.getCursor();
+    const word = pane.cm.getSelection() || wordAtCursor(tab.doc, cursor);
     state.lsp.rename = {
       tab,
       sessionId: tab.lsp.sessionId,
       path: tab.path,
-      line: pos.line,
-      character: pos.ch,
+      line: cursor.line,
+      character: cursor.ch,
     };
     els.renameNote.textContent = 'Rename symbol at ' + (tab.rel || tab.name)
-      + ', line ' + (pos.line + 1) + ', column ' + (pos.ch + 1) + '.';
+      + ', line ' + (cursor.line + 1) + ', column ' + (cursor.ch + 1) + '.';
     els.renameInput.value = word;
     els.renameError.textContent = '';
     els.renameConfirm.disabled = false;
@@ -4196,10 +4225,12 @@
         + ' does not support formatting.', 'error');
       return;
     }
+    const sessionId = tab.lsp.sessionId;
+    await flushLspChange(tab);
+    if (!state.files.has(tab.key) || !tab.lsp || tab.lsp.sessionId !== sessionId) return;
     const pane = state.panes[tab.pane];
     const tabSize = Number(pane ? pane.cm.getOption('tabSize') : 2) || 2;
     const insertSpaces = pane ? !pane.cm.getOption('indentWithTabs') : true;
-    const sessionId = tab.lsp.sessionId;
     setStatusMessage('Formatting ' + tab.rel + '…');
     try {
       const result = await N.lsp.format(sessionId, tab.path, tabSize, insertSpaces);
