@@ -6,6 +6,7 @@ mod files;
 mod git;
 mod hooks;
 mod profiles;
+mod project;
 mod sessions;
 mod system;
 
@@ -69,6 +70,13 @@ fn sys_status(
 #[tauri::command]
 async fn git_worktree(repo: String, name: String) -> Result<String, String> {
     git::create_worktree(&repo, &name)
+}
+
+#[tauri::command]
+async fn git_worktree_ensure(repo: String, name: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || git::ensure_worktree(&repo, &name))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -199,10 +207,23 @@ fn main() {
             clis_detect,
             sys_status,
             git_worktree,
+            git_worktree_ensure,
+            project::project_inspect,
+            project::project_pick_folder,
+            project::project_files,
+            project::planner_prepare_file,
+            project::planner_cleanup_file,
             git_changes,
             git_diff,
             file_read,
             file_write,
+            files::editor_stat,
+            files::editor_read_file,
+            files::editor_write_file,
+            files::editor_list_dir,
+            files::editor_file_index,
+            files::editor_search,
+            files::editor_replace,
             clip_read,
             clip_write,
             open_external,

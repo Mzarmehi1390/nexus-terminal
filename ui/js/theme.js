@@ -81,7 +81,7 @@
     const mode = effective();
     document.documentElement.dataset.theme = mode;
     document.documentElement.style.colorScheme = mode;
-    for (const s of N.store.sessions) {
+    for (const s of N.store.sessions.concat(N.store.boardSessions || [])) {
       try {
         s.term.options.theme = TERM[mode];
       } catch {
@@ -95,7 +95,7 @@
       // Bridge unavailable.
     }
     requestAnimationFrame(() => {
-      for (const s of N.store.sessions) {
+      for (const s of N.store.sessions.concat(N.store.boardSessions || [])) {
         try {
           N.sessions.fit(s);
         } catch {

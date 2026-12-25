@@ -120,7 +120,7 @@
 
       store.layout = tree || { type: 'leaf', id: null };
       store.active = store.sessions[store.sessions.length - 1] || null;
-      store.view = 'term';
+      // A board can be open while ordinary sessions are restored in the background.
       N.sessions.renumber();
     } finally {
       busy = false;

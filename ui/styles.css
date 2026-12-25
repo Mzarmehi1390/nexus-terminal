@@ -910,60 +910,6 @@ body[data-view="room"] #findbar { display: none; }
 body[data-view="room"] #composer,
 body[data-composer="off"] #composer { display: none; }
 
-#editor {
-  display: flex;
-  flex-direction: column;
-  flex: none;
-  position: relative;
-  width: clamp(320px, 38%, 560px);
-  min-height: 0;
-  border-left: 1px solid var(--line);
-  background: var(--panel);
-}
-
-#editor-bar {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex: none;
-  padding: 6px 8px;
-  border-bottom: 1px solid var(--line);
-}
-
-#editor-bar .icon { width: 28px; min-width: 28px; height: 28px; min-height: 28px; }
-
-#ed-path {
-  flex: 1;
-  min-width: 0;
-  height: 32px;
-  font-family: var(--font-mono);
-  font-size: 12.5px;
-}
-
-#ed-status {
-  flex: none;
-  padding: 6px 10px;
-  font-size: 12px;
-  border-bottom: 1px solid var(--line);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-#ed-status.dirty { color: var(--warn); }
-
-#ed-area {
-  flex: 1;
-  min-height: 0;
-  resize: none;
-  border: 0;
-  border-radius: 0;
-  background: var(--field);
-  padding: 12px;
-  font: 13px/1.65 var(--font-mono);
-  tab-size: 2;
-}
-
 /* ==========================================================================
    Dialogs
    ========================================================================== */
@@ -1094,7 +1040,6 @@ dialog menu { display: flex; justify-content: flex-end; gap: 8px; margin: 4px 0 
   #broadcast { padding: 10px; }
   #find-input { width: min(180px, 42vw); }
   dialog { width: calc(100vw - 20px); padding: 16px 14px 12px; }
-  #editor { width: 100%; }
   .segment button { padding: 0 9px; }
   .win-btn { width: 38px; }
 }

@@ -7,14 +7,21 @@
 
   const els = {
     tabs: $('#tabs'),
+    stage: $('#stage'),
     empty: $('#empty'),
     termHost: $('#term-host'),
     room: $('#room'),
+    project: $('#project'),
+    editor: $('#editor'),
     parked: $('#pane-store'),
     segTerm: $('#seg-term'),
     segRoom: $('#seg-room'),
+    segProject: $('#seg-project'),
+    segEditor: $('#seg-editor'),
     btnBack: $('#btn-back'),
     goRoom: $('#go-room'),
+    goProject: $('#go-project'),
+    goEditor: $('#go-editor'),
   };
 
   // The last folder of a worktree path, shown next to the session name.
@@ -254,17 +261,27 @@
   function render() {
     const { sessions, focused } = store;
     const term = store.view === 'term';
+    const room = store.view === 'room';
+    const project = store.view === 'project';
+    const editor = store.view === 'editor';
 
     for (const s of sessions) els.parked.appendChild(s.pane);
     els.termHost.replaceChildren();
+    els.stage.hidden = editor;
+    els.editor.hidden = !editor;
     els.termHost.hidden = !term;
-    els.room.hidden = term;
+    els.room.hidden = !room;
+    els.project.hidden = !project;
     els.empty.hidden = !term || sessions.length > 0;
     els.segTerm.classList.toggle('on', term);
-    els.segRoom.classList.toggle('on', !term);
+    els.segRoom.classList.toggle('on', room);
+    els.segProject.classList.toggle('on', project);
+    els.segEditor.classList.toggle('on', editor);
     els.btnBack.hidden = !focused;
     document.body.dataset.view = store.view;
-    if (els.goRoom) els.goRoom.classList.toggle('active', !term);
+    if (els.goRoom) els.goRoom.classList.toggle('active', room);
+    if (els.goProject) els.goProject.classList.toggle('active', project);
+    if (els.goEditor) els.goEditor.classList.toggle('active', editor);
     for (const s of sessions) {
       if (s.tab) s.tab.classList.toggle('active', s === store.active);
     }
@@ -281,8 +298,12 @@
         store.layout = { type: 'leaf', id: store.active ? store.active.id : null };
         els.termHost.appendChild(renderNode(store.layout));
       }
-    } else {
+    } else if (room) {
       N.room.build();
+    } else if (project && N.board) {
+      N.board.show();
+    } else if (editor && N.editor) {
+      N.editor.show();
     }
     N.agents.tick();
     if (N.composer) N.composer.sync();
@@ -295,6 +316,8 @@
       const active = document.activeElement;
       const editing = active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.isContentEditable);
       if (term && store.active && !modal && !editing) store.active.term.focus();
+      if (project && N.board) N.board.fitActive();
+      if (editor && N.editor) N.editor.fitActive();
     });
   }
 
@@ -305,6 +328,8 @@
 
   els.segTerm.addEventListener('click', () => setView('term'));
   els.segRoom.addEventListener('click', () => setView('room'));
+  els.segProject.addEventListener('click', () => setView('project'));
+  els.segEditor.addEventListener('click', () => setView('editor'));
 
   N.view = { addTab, render, setView, split };
 })();

@@ -14,6 +14,7 @@
     const s = N.sessions.find(p.id);
     if (!s) return;
     s.lastOutput = Date.now();
+    if (s.owner) N.sessions.feed(s, p.data || '');
     if (N.rtl) N.rtl.write(s, p.data || '');
     else s.term.write(p.data || '');
   });
@@ -22,9 +23,7 @@
     if (!p || typeof p.id !== 'string') return;
     const s = N.sessions.find(p.id);
     if (!s) return;
-    s.exited = true;
-    s.exact = null;
-    s.term.write(`\r\n\x1b[90m[process exited with code ${p.code}]\x1b[0m\r\n`);
+    N.sessions.markExited(s, p.code);
     N.agents.tick();
     if (N.composer) N.composer.sync();
   });
@@ -52,6 +51,8 @@
   }
 
   $('#go-room').addEventListener('click', () => N.view.setView('room'));
+  $('#go-project').addEventListener('click', () => N.view.setView('project'));
+  $('#go-editor').addEventListener('click', () => N.view.setView('editor'));
 
   // The sidebar: collapsible on a wide window, a drawer under 980px. The choice is remembered.
   const backdrop = $('#side-backdrop');
@@ -116,7 +117,7 @@
       // Storage is unavailable; the choice lasts until the app closes.
     }
     // Stale exact states would otherwise linger after switching to text guessing.
-    for (const s of N.store.sessions) s.exact = null;
+    for (const s of N.sessions.all()) s.exact = null;
     paintHooks();
     N.agents.tick();
   });

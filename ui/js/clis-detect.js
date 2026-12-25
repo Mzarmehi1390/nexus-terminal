@@ -18,6 +18,7 @@
       found = [];
     }
     N.detected = found;
+    if (N.board) N.board.agentsChanged();
 
     list.replaceChildren(...found.map((cli) => {
       const b = h('button', 'side-btn', cli.name);
@@ -34,5 +35,5 @@
     if (hooksBtn) hooksBtn.hidden = !found.some((c) => c.id === 'claude');
   }
 
-  detect();
+  N.detectReady = detect();
 })();

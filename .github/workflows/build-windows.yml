@@ -11,6 +11,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Run interface tests
+        run: node --test tests/board.test.cjs tests/plan.test.cjs tests/editor-core.test.cjs tests/editor.test.cjs
+
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
 
@@ -23,6 +26,9 @@ jobs:
       # app icon, which build.rs generates from assets/icon.png.
       - name: Build Nexus Terminal
         run: cargo build --release --manifest-path src-tauri/Cargo.toml
+
+      - name: Run Rust tests
+        run: cargo test --release --manifest-path src-tauri/Cargo.toml
 
       - name: Check the executable exists
         shell: pwsh

@@ -47,6 +47,22 @@
     'folder-open': '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v1H3zM3 10h18l-2 9H5z"/>',
     save: '<path d="M5 3h11l3 3v15H5zM8 3v6h7V3M8 21v-7h8v7"/>',
     copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
+    folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>',
+    play: '<path d="m8 5 11 7-11 7Z"/>',
+    check: '<path d="m5 12 4 4L19 6"/>',
+    pencil: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+    trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v5M14 11v5"/>',
+    send: '<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
+    alert: '<path d="M12 9v4M12 17h.01M10.3 3.7 2 18a2 2 0 0 0 1.7 3h16.6a2 2 0 0 0 1.7-3L13.7 3.7a2 2 0 0 0-3.4 0Z"/>',
+    message: '<path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z"/>',
+    'layout-board': '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16M15 10v10"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    sparkles: '<path d="m12 3-1.7 4.3L6 9l4.3 1.7L12 15l1.7-4.3L18 9l-4.3-1.7Z"/><path d="m19 15-.8 2.2L16 18l2.2.8L19 21l.8-2.2L22 18l-2.2-.8ZM5 14l-.7 1.8L2.5 16.5l1.8.7L5 19l.7-1.8 1.8-.7-1.8-.7Z"/>',
+    sliders: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+    replace: '<path d="M4 7h11M11 3l4 4-4 4M20 17H9M13 13l-4 4 4 4"/>',
+    'save-all': '<path d="M8 3h9l3 3v11H8zM11 3v5h6V3M11 17v-5h5v5"/><path d="M4 7v14h12"/>',
+    'chevron-right': '<path d="m9 6 6 6-6 6"/>',
   };
 
   const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -140,8 +156,11 @@
     // What is open and what is shown. Modules read and change it directly.
     store: {
       sessions: [],
+      // Task terminals belong to a project board, not to the split-pane layout.
+      // Keeping them apart means restoring the app never re-runs a task.
+      boardSessions: [],
       active: null,
-      view: 'term', // 'term' or 'room'
+      view: 'term', // 'term', 'room' or 'project'
       focused: null, // the one agent shown full size in the room
       // Split panes: a leaf shows one session, a node splits either children.
       layout: { type: 'leaf', id: null },

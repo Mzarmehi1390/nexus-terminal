@@ -20,6 +20,9 @@ sysinfo = "0.40"
 arboard = "3"
 open = "5"
 
+[target.'cfg(windows)'.dependencies]
+rfd = "0.15"
+
 [features]
 default = ["custom-protocol"]
 custom-protocol = ["tauri/custom-protocol"]

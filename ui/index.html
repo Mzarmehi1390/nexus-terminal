@@ -6,7 +6,11 @@
   <title>Nexus Terminal</title>
   <script src="js/boot.js"></script>
   <link rel="stylesheet" href="vendor/xterm.css">
+  <link rel="stylesheet" href="vendor/codemirror/codemirror.css">
+  <link rel="stylesheet" href="vendor/codemirror/addon/fold/foldgutter.css">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="project.css">
+  <link rel="stylesheet" href="editor.css">
 </head>
 <body data-side="open" data-view="term" data-composer="on">
   <div id="app">
@@ -20,6 +24,9 @@
         <button class="side-btn" data-new="powershell" data-icon-before="terminal">PowerShell</button>
         <button class="side-btn" data-new="cmd" data-icon-before="terminal">Command Prompt</button>
         <button class="side-btn" data-new="wsl" data-icon-before="terminal">WSL</button>
+
+        <div class="group-label">Project</div>
+        <button class="side-btn" id="go-project" data-icon-before="layout-board">Project workspace</button>
 
         <div class="group-label">AI agents</div>
         <div id="ai-list"></div>
@@ -54,6 +61,8 @@
         <div class="segment" role="group" aria-label="View">
           <button id="seg-term" class="on" type="button">Terminal</button>
           <button id="seg-room" type="button">Room</button>
+          <button id="seg-project" type="button">Project</button>
+          <button id="seg-editor" type="button">Editor</button>
         </div>
         <button class="icon" id="toggle-rtl" data-icon="swap" title="Persian text shaping" aria-label="Toggle Persian text shaping" aria-pressed="true"></button>
         <button class="icon" id="toggle-composer" data-icon="keyboard" title="Toggle the input bar" aria-label="Toggle the input bar" aria-pressed="true"></button>
@@ -95,6 +104,88 @@
             </form>
           </section>
 
+          <section id="project" hidden aria-label="Project workspace">
+            <header id="project-head">
+              <div class="project-id">
+                <span class="folder-badge" aria-hidden="true"></span>
+                <div class="project-name-wrap">
+                  <div id="project-name" class="project-name">No project open</div>
+                  <div id="project-path" class="project-path muted"></div>
+                </div>
+                <span id="project-git" class="tag" hidden>Git worktrees</span>
+              </div>
+              <div class="spacer"></div>
+              <button id="project-change" type="button" data-icon-before="folder-open">Open folder</button>
+            </header>
+
+            <p id="board-warning" role="alert" hidden></p>
+            <div id="project-empty">
+              <span class="project-empty-icon" aria-hidden="true"></span>
+              <p class="empty-title">Choose a project folder</p>
+              <p class="muted">Split the goal into tasks, assign each one an installed AI agent, and follow its terminal here.</p>
+              <button id="project-empty-open" type="button" class="primary" data-icon-before="folder">Choose folder</button>
+            </div>
+
+            <div id="project-body" hidden>
+              <aside id="project-board" aria-label="Task board">
+                <div id="board-head">
+                  <label class="goal-field">Project goal
+                    <input id="board-goal" maxlength="500" dir="auto" placeholder="What are we working toward?">
+                  </label>
+                  <div class="board-title-row">
+                    <div>
+                      <h2 class="panel-title">Tasks</h2>
+                      <div id="task-count" class="muted panel-meta"></div>
+                    </div>
+                    <div class="spacer"></div>
+                    <button id="add-task" type="button" class="primary small" data-icon-before="plus">New task</button>
+                  </div>
+                  <div class="board-tools">
+                    <button id="plan-open" type="button" class="small" data-icon-before="sparkles">Plan with AI</button>
+                    <button id="limits-open" type="button" class="small" data-icon-before="sliders">Run limits</button>
+                  </div>
+                  <div id="task-filters" class="segment" role="group" aria-label="Filter tasks">
+                    <button type="button" data-task-filter="all" class="on">All</button>
+                    <button type="button" data-task-filter="todo">To do</button>
+                    <button type="button" data-task-filter="active">Active</button>
+                    <button type="button" data-task-filter="review">Review</button>
+                    <button type="button" data-task-filter="done">Closed</button>
+                  </div>
+                </div>
+                <div id="task-list"></div>
+              </aside>
+
+              <div id="board-divider" class="project-divider" role="separator" tabindex="0"
+                aria-orientation="vertical" aria-label="Resize task board" aria-valuemin="260" aria-valuemax="640"></div>
+
+              <div id="project-right">
+                <section id="project-agents" aria-label="Installed agents">
+                  <div class="agents-head">
+                    <h2 class="panel-title">Installed agents</h2>
+                    <span id="agent-count" class="muted panel-meta"></span>
+                  </div>
+                  <div id="project-agents-list"></div>
+                </section>
+
+                <div id="agents-divider" class="project-divider" role="separator" tabindex="0"
+                  aria-orientation="horizontal" aria-label="Resize installed agents panel" aria-valuemin="64" aria-valuemax="340"></div>
+
+                <section id="project-terminal" aria-label="Task terminal">
+                  <div id="board-term-head">
+                    <span class="dot" aria-hidden="true"></span>
+                    <div id="board-term-title" class="board-term-title">Task terminal</div>
+                    <span id="board-term-meta" class="board-term-meta muted"></span>
+                    <div class="spacer"></div>
+                    <span id="board-term-status" class="status-pill"></span>
+                  </div>
+                  <div id="board-term-host">
+                    <div id="board-term-empty" class="board-term-empty muted">Select a task to see its live terminal.</div>
+                  </div>
+                </section>
+              </div>
+            </div>
+          </section>
+
           <div id="findbar" hidden>
             <input id="find-input" placeholder="Find in terminal" dir="auto" spellcheck="false" aria-label="Find in terminal">
             <span id="find-count" class="muted" aria-live="polite"></span>
@@ -110,15 +201,108 @@
           </form>
         </div>
 
-        <section id="editor" hidden aria-label="Editor">
-          <div id="editor-bar">
-            <input id="ed-path" dir="ltr" placeholder="Full path, e.g. C:\Projects\my-app\src\main.js" spellcheck="false" aria-label="File path">
-            <button class="icon" id="ed-open" data-icon="folder-open" title="Open" aria-label="Open"></button>
-            <button class="icon" id="ed-save" data-icon="save" title="Save (Ctrl+S)" aria-label="Save"></button>
-            <button class="icon" id="ed-close" data-icon="x" title="Close the editor" aria-label="Close the editor"></button>
+        <section id="editor" hidden aria-label="Code editor">
+          <div id="editor-shell">
+            <header id="editor-toolbar">
+              <div class="ed-root">
+                <span class="ed-root-icon" data-icon="folder-open"></span>
+                <div class="ed-root-text">
+                  <div id="edit-root-name" class="ed-root-name">No folder open</div>
+                  <div id="edit-root-path" class="ed-root-path muted"></div>
+                </div>
+              </div>
+              <button id="edit-open-folder" type="button" class="small" data-icon-before="folder-open">Open folder</button>
+              <button id="edit-use-project" type="button" class="small" data-icon-before="layout-board" hidden>Use project folder</button>
+              <div class="spacer"></div>
+              <button id="edit-quick-open" type="button" class="icon" data-icon="search" title="Quick open (Ctrl+P)" aria-label="Quick open"></button>
+              <button id="edit-find-files" type="button" class="icon" data-icon="search" title="Find in project (Ctrl+Shift+F)" aria-label="Find in project"></button>
+              <button id="edit-split" type="button" class="icon" data-icon="columns" title="Split editor into two columns" aria-label="Split editor into two columns" aria-pressed="false"></button>
+              <button id="edit-direction" type="button" class="small" title="Text direction for the active file">Dir: Auto</button>
+              <button id="edit-attach" type="button" class="small" data-icon-before="message" title="Attach selected text and file path to a project task">Attach to task</button>
+              <button id="edit-save" type="button" class="icon" data-icon="save" title="Save active file (Ctrl+S)" aria-label="Save active file"></button>
+              <button id="edit-save-all" type="button" class="icon" data-icon="save-all" title="Save all changes (Ctrl+Shift+S)" aria-label="Save all changes"></button>
+            </header>
+            <div id="edit-banner" hidden aria-live="polite"></div>
+            <div id="editor-main">
+              <aside id="edit-tree-pane" aria-label="Files">
+                <div class="ed-pane-head">
+                  <span class="ed-pane-title">Explorer</span>
+                  <div class="spacer"></div>
+                  <button id="edit-tree-refresh" type="button" class="icon" data-icon="rotate" title="Refresh files" aria-label="Refresh files"></button>
+                </div>
+                <div id="edit-tree" role="tree"></div>
+              </aside>
+              <div id="edit-tree-divider" class="ed-divider" role="separator" aria-orientation="vertical" aria-label="Resize file explorer"></div>
+              <aside id="edit-search-pane" aria-label="Find in project" hidden>
+                <div class="ed-pane-head">
+                  <span class="ed-pane-title">Find in project</span>
+                  <div class="spacer"></div>
+                  <button id="edit-search-close" type="button" class="icon" data-icon="x" title="Close project search" aria-label="Close project search"></button>
+                </div>
+                <div class="ed-search-form">
+                  <input id="edit-search-query" dir="auto" placeholder="Find" spellcheck="false" autocomplete="off" aria-label="Find in project">
+                  <input id="edit-search-replace" dir="auto" placeholder="Replace with (optional)" spellcheck="false" autocomplete="off" aria-label="Replace in project">
+                  <div class="ed-search-options">
+                    <label class="ed-check"><input type="checkbox" id="edit-search-case"><span>Match case</span></label>
+                    <label class="ed-check"><input type="checkbox" id="edit-search-word"><span>Whole word</span></label>
+                  </div>
+                  <div class="ed-search-actions">
+                    <button id="edit-search-run" type="button" class="small primary" data-icon-before="search">Search</button>
+                    <button id="edit-search-replace-all" type="button" class="small" data-icon-before="replace">Replace all</button>
+                  </div>
+                  <div id="edit-search-status" class="muted" role="status"></div>
+                </div>
+                <div id="edit-search-results"></div>
+              </aside>
+              <div id="editor-work">
+                <div id="edit-findbar" hidden>
+                  <input id="edit-find-input" dir="auto" placeholder="Find" spellcheck="false" autocomplete="off" aria-label="Find in file">
+                  <button id="edit-find-case" type="button" class="ed-toggle" title="Match case" aria-label="Match case" aria-pressed="false">Aa</button>
+                  <button id="edit-find-word" type="button" class="ed-toggle" title="Whole word" aria-label="Whole word" aria-pressed="false">ab</button>
+                  <button id="edit-find-prev" type="button" class="icon" data-icon="chevron-up" title="Previous match" aria-label="Previous match"></button>
+                  <button id="edit-find-next" type="button" class="icon" data-icon="chevron-down" title="Next match" aria-label="Next match"></button>
+                  <span id="edit-find-count" class="muted" aria-live="polite"></span>
+                  <input id="edit-replace-input" dir="auto" placeholder="Replace with" spellcheck="false" autocomplete="off" aria-label="Replace with">
+                  <button id="edit-replace-one" type="button" class="small" title="Replace current match">Replace</button>
+                  <button id="edit-replace-all" type="button" class="small" title="Replace all in this file">All</button>
+                  <button id="edit-find-close" type="button" class="icon" data-icon="x" title="Close find" aria-label="Close find"></button>
+                </div>
+                <div id="editor-panes">
+                  <div class="edit-pane" data-pane="0">
+                    <div class="edit-pane-tabs" role="tablist" aria-label="Open files"></div>
+                    <div class="edit-pane-body">
+                      <div class="edit-cm-host"></div>
+                      <div class="edit-pane-empty muted">Open a file from the explorer or press Ctrl+P.</div>
+                    </div>
+                  </div>
+                  <div id="edit-pane-divider" class="ed-divider" role="separator" aria-orientation="vertical" aria-label="Resize editor columns" hidden></div>
+                  <div class="edit-pane" data-pane="1" hidden>
+                    <div class="edit-pane-tabs" role="tablist" aria-label="Open files in right column"></div>
+                    <div class="edit-pane-body">
+                      <div class="edit-cm-host"></div>
+                      <div class="edit-pane-empty muted">Open a file here from the explorer or press Ctrl+P.</div>
+                    </div>
+                  </div>
+                </div>
+                <footer id="editor-status">
+                  <span id="edit-status-file" class="ed-status-file"></span>
+                  <span id="edit-status-msg" class="ed-status-msg" role="status"></span>
+                  <div class="spacer"></div>
+                  <span id="edit-status-dir" class="muted"></span>
+                  <span id="edit-status-mode" class="muted"></span>
+                  <span id="edit-status-cursor" class="muted"></span>
+                  <span id="edit-status-size" class="muted"></span>
+                </footer>
+              </div>
+            </div>
+            <div id="edit-quick" class="ed-overlay" hidden>
+              <div class="quick-box" role="dialog" aria-label="Quick open">
+                <input id="edit-quick-input" dir="auto" placeholder="Type a file name to open" spellcheck="false" autocomplete="off" aria-label="Quick open file">
+                <div id="edit-quick-list" role="listbox"></div>
+                <div id="edit-quick-note" class="muted"></div>
+              </div>
+            </div>
           </div>
-          <div id="ed-status" class="muted">Enter a path and press Open. Only plain text up to 2 MB.</div>
-          <textarea id="ed-area" dir="ltr" spellcheck="false" autocapitalize="off" autocorrect="off" aria-label="File contents"></textarea>
         </section>
       </div>
     </main>
@@ -201,6 +385,196 @@
     </form>
   </dialog>
 
+  <dialog id="project-dialog">
+    <form id="project-form" autocomplete="off">
+      <h2>Open a project folder</h2>
+      <label for="project-path-input">Project folder
+        <div class="path-row">
+          <input id="project-path-input" dir="ltr" required spellcheck="false" placeholder="C:\Projects\my-app">
+          <button type="button" id="project-browse" data-icon-before="folder-open">Browse</button>
+        </div>
+      </label>
+      <p class="muted">A Git repository gets one worktree per task. Other folders share one writer at a time.</p>
+      <p id="project-error" class="error" role="alert"></p>
+      <menu>
+        <button type="button" id="project-cancel">Cancel</button>
+        <button type="submit" class="primary">Open project</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <dialog id="review-dialog" aria-labelledby="review-heading">
+    <form method="dialog">
+      <h2 id="review-heading">Review task</h2>
+      <strong id="review-title" dir="auto"></strong>
+      <span class="muted">Acceptance criteria</span>
+      <div id="review-criteria" dir="auto"></div>
+      <span class="muted">Latest output</span>
+      <pre id="review-output" dir="auto"></pre>
+      <p>Approve only if the work meets your criteria. This ends any live session and closes the task without merging or deleting files.</p>
+      <menu>
+        <button value="cancel" autofocus>Keep open</button>
+        <button value="approve" class="primary">Approve &amp; close</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <dialog id="plan-dialog" aria-labelledby="plan-heading">
+    <div class="plan-head">
+      <h2 id="plan-heading">Plan with an AI agent</h2>
+      <button type="button" class="icon" id="plan-close" data-icon="x" title="Close planner" aria-label="Close planner"></button>
+    </div>
+    <section id="plan-setup">
+      <label class="plan-field">Goal
+        <textarea id="plan-goal" rows="3" maxlength="4000" dir="auto" spellcheck="false" placeholder="What should be achieved?"></textarea>
+      </label>
+      <label class="plan-field">Constraints
+        <textarea id="plan-constraints" rows="3" maxlength="4000" dir="auto" spellcheck="false" placeholder="Stack, files or areas to avoid, style, time, compatibility, review rules…"></textarea>
+      </label>
+      <label class="plan-field">Planner agent
+        <select id="plan-agent"></select>
+      </label>
+      <p class="muted">The planner only writes a draft. No board task starts until you review the subtasks and approve the plan.</p>
+      <p id="plan-error" class="error plan-error" role="alert"></p>
+      <div id="plan-progress" hidden>
+        <div class="plan-progress-head">
+          <span id="plan-status" role="status"></span>
+          <div class="spacer"></div>
+          <button type="button" id="plan-send-now" class="small primary" hidden>Send request now</button>
+          <button type="button" id="plan-stop" class="small">Stop planner</button>
+        </div>
+        <div id="plan-terminal-host" aria-label="Planner terminal"></div>
+      </div>
+      <div class="plan-actions">
+        <button type="button" id="plan-cancel">Cancel</button>
+        <button type="button" id="plan-generate" class="primary">Generate draft</button>
+      </div>
+    </section>
+    <section id="plan-draft" hidden>
+      <p class="muted">Edit anything before approving. Dependencies control when each task may start; file overlaps are shown below.</p>
+      <label class="plan-field">Plan summary
+        <input id="plan-summary" maxlength="500" dir="auto" spellcheck="false" placeholder="Short summary of the plan">
+      </label>
+      <div id="plan-issues" aria-live="polite"></div>
+      <div id="plan-draft-list"></div>
+      <button type="button" id="plan-add-subtask" class="small" data-icon-before="plus">Add subtask</button>
+      <div class="plan-actions">
+        <button type="button" id="plan-discard">Discard draft</button>
+        <button type="button" id="plan-approve" class="primary">Approve &amp; start tasks</button>
+      </div>
+    </section>
+  </dialog>
+
+  <dialog id="limits-dialog">
+    <form id="limits-form" autocomplete="off">
+      <h2>Run limits</h2>
+      <p class="muted">Approved plan tasks and queued work start within these limits. A shared folder still allows one writer at a time.</p>
+      <label>Maximum tasks running at once
+        <input id="limits-max" type="number" min="1" max="8" step="1" required>
+      </label>
+      <div id="limits-agents"></div>
+      <p id="limits-error" class="error" role="alert"></p>
+      <menu>
+        <button type="button" id="limits-cancel">Cancel</button>
+        <button type="submit" class="primary">Save limits</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <dialog id="editor-folder-dialog">
+    <form id="editor-folder-form" autocomplete="off">
+      <h2>Open a folder in the editor</h2>
+      <label for="editor-folder-input">Folder path
+        <div class="path-row">
+          <input id="editor-folder-input" dir="ltr" required spellcheck="false" placeholder="C:\Projects\my-app">
+          <button type="button" id="editor-folder-browse" data-icon-before="folder-open">Browse</button>
+        </div>
+      </label>
+      <p class="muted">Folders and large files load page by page, so the editor stays responsive.</p>
+      <p id="editor-folder-error" class="error" role="alert"></p>
+      <menu>
+        <button type="button" id="editor-folder-cancel">Cancel</button>
+        <button type="submit" class="primary">Open folder</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <dialog id="conflict-dialog">
+    <div class="conflict-head">
+      <div>
+        <h2>File changed on disk</h2>
+        <p id="conflict-info" class="muted"></p>
+      </div>
+      <button type="button" class="icon" id="conflict-close" data-icon="x" title="Close" aria-label="Close"></button>
+    </div>
+    <div class="conflict-legend">
+      <span class="diff-chip diff-chip-del">− On disk now</span>
+      <span class="diff-chip diff-chip-add">+ Your unsaved edits</span>
+    </div>
+    <div id="conflict-diff" class="conflict-diff" dir="ltr"></div>
+    <menu>
+      <button type="button" id="conflict-reload">Reload from disk</button>
+      <button type="button" id="conflict-keep">Keep my edits</button>
+      <button type="button" id="conflict-save" class="primary">Save mine over disk</button>
+    </menu>
+  </dialog>
+
+  <dialog id="attach-dialog">
+    <form id="attach-form" autocomplete="off">
+      <h2>Attach to a task</h2>
+      <div class="attach-file">
+        <span class="attach-label muted">File</span>
+        <div id="attach-path" class="attach-path" dir="ltr"></div>
+        <div id="attach-lines" class="muted"></div>
+      </div>
+      <pre id="attach-preview" class="attach-preview" dir="auto"></pre>
+      <label>Task
+        <select id="attach-target"></select>
+      </label>
+      <p id="attach-note" class="muted"></p>
+      <p id="attach-error" class="error" role="alert"></p>
+      <menu>
+        <button type="button" id="attach-cancel">Cancel</button>
+        <button type="submit" id="attach-confirm" class="primary">Attach</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <dialog id="task-dialog">
+    <form id="task-form" autocomplete="off">
+      <h2 id="task-dialog-title">New task</h2>
+      <label>Title
+        <input id="task-title" dir="auto" required maxlength="160" spellcheck="false" placeholder="What should be done?">
+      </label>
+      <label>Description
+        <textarea id="task-desc" dir="auto" rows="3" maxlength="4000" spellcheck="false" placeholder="Context, scope and useful details"></textarea>
+      </label>
+      <div class="form-row">
+        <label>Priority
+          <select id="task-priority">
+            <option value="high">High</option>
+            <option value="normal" selected>Normal</option>
+            <option value="low">Low</option>
+          </select>
+        </label>
+        <label>Assignee
+          <select id="task-assignee"></select>
+        </label>
+      </div>
+      <label>Acceptance criteria
+        <textarea id="task-acceptance" dir="auto" rows="3" maxlength="4000" spellcheck="false" placeholder="How should we know the task is finished?"></textarea>
+      </label>
+      <p id="task-files" class="task-files muted" hidden></p>
+      <p id="task-error" class="error" role="alert"></p>
+      <menu class="task-dialog-menu">
+        <button type="button" id="task-delete" data-icon-before="trash" hidden>Delete</button>
+        <div class="spacer"></div>
+        <button type="button" id="task-cancel">Cancel</button>
+        <button type="submit" class="primary">Save task</button>
+      </menu>
+    </form>
+  </dialog>
+
   <dialog id="settings-dialog">
     <form id="settings-form" autocomplete="off">
       <h2>Settings</h2>
@@ -228,10 +602,45 @@
   </dialog>
 
   <div id="pane-store" hidden></div>
+  <div id="board-pane-store" hidden></div>
 
   <script src="vendor/xterm.js"></script>
   <script src="vendor/addon-fit.js"></script>
   <script src="vendor/addon-search.js"></script>
+  <script src="vendor/codemirror/codemirror.js"></script>
+  <script src="vendor/codemirror/addon/search/searchcursor.js"></script>
+  <script src="vendor/codemirror/addon/comment/comment.js"></script>
+  <script src="vendor/codemirror/addon/edit/matchbrackets.js"></script>
+  <script src="vendor/codemirror/addon/edit/closebrackets.js"></script>
+  <script src="vendor/codemirror/addon/selection/active-line.js"></script>
+  <script src="vendor/codemirror/addon/fold/foldcode.js"></script>
+  <script src="vendor/codemirror/addon/fold/foldgutter.js"></script>
+  <script src="vendor/codemirror/addon/fold/brace-fold.js"></script>
+  <script src="vendor/codemirror/addon/fold/comment-fold.js"></script>
+  <script src="vendor/codemirror/addon/fold/indent-fold.js"></script>
+  <script src="vendor/codemirror/addon/fold/xml-fold.js"></script>
+  <script src="vendor/codemirror/addon/mode/overlay.js"></script>
+  <script src="vendor/codemirror/mode/xml/xml.js"></script>
+  <script src="vendor/codemirror/mode/javascript/javascript.js"></script>
+  <script src="vendor/codemirror/mode/css/css.js"></script>
+  <script src="vendor/codemirror/mode/htmlmixed/htmlmixed.js"></script>
+  <script src="vendor/codemirror/mode/clike/clike.js"></script>
+  <script src="vendor/codemirror/mode/python/python.js"></script>
+  <script src="vendor/codemirror/mode/rust/rust.js"></script>
+  <script src="vendor/codemirror/mode/shell/shell.js"></script>
+  <script src="vendor/codemirror/mode/sql/sql.js"></script>
+  <script src="vendor/codemirror/mode/markdown/markdown.js"></script>
+  <script src="vendor/codemirror/mode/yaml/yaml.js"></script>
+  <script src="vendor/codemirror/mode/go/go.js"></script>
+  <script src="vendor/codemirror/mode/ruby/ruby.js"></script>
+  <script src="vendor/codemirror/mode/php/php.js"></script>
+  <script src="vendor/codemirror/mode/lua/lua.js"></script>
+  <script src="vendor/codemirror/mode/powershell/powershell.js"></script>
+  <script src="vendor/codemirror/mode/dockerfile/dockerfile.js"></script>
+  <script src="vendor/codemirror/mode/properties/properties.js"></script>
+  <script src="vendor/codemirror/mode/toml/toml.js"></script>
+  <script src="vendor/codemirror/mode/swift/swift.js"></script>
+  <script src="vendor/codemirror/mode/meta.js"></script>
   <script src="js/core.js"></script>
   <script src="js/theme.js"></script>
   <script src="js/rtl.js"></script>
@@ -247,9 +656,12 @@
   <script src="js/search.js"></script>
   <script src="js/ssh.js"></script>
   <script src="js/diff.js"></script>
+  <script src="js/editor-core.js"></script>
   <script src="js/editor.js"></script>
   <script src="js/clis-detect.js"></script>
   <script src="js/composer.js"></script>
+  <script src="js/plan.js"></script>
+  <script src="js/board.js"></script>
   <script src="js/settings.js"></script>
   <script src="js/persistence.js"></script>
   <script src="js/app.js"></script>

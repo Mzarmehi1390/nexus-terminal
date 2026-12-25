@@ -39,7 +39,7 @@
   // Runs every second (and after state-changing actions): refreshes each agent's
   // state and the labels that show it.
   function tick() {
-    for (const s of store.sessions) {
+    for (const s of N.sessions.all()) {
       const st = state(s);
       if (st !== s.prev) {
         notify(s, st);
@@ -49,6 +49,7 @@
       if (s.leafDot && s.leafDot.isConnected) s.leafDot.className = 'dot ' + st;
     }
     if (N.room) N.room.update();
+    if (N.board) N.board.tick();
   }
 
   // Hook states arrive as events from the main process (see hooks.rs), so there

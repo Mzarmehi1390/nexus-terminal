@@ -28,6 +28,8 @@ struct Session {
 #[derive(Default)]
 pub struct SessionManager {
     sessions: Mutex<HashMap<String, Arc<Session>>>,
+    // Independent of PTY handles: closing a terminal doesn't prove the writer exited.
+    writers: Mutex<HashMap<String, std::path::PathBuf>>,
 }
 
 #[derive(Clone, Serialize)]
@@ -100,20 +102,17 @@ impl SessionManager {
 
         let mut cmd = CommandBuilder::new(&resolved.file);
         cmd.args(&resolved.args);
-        cmd.cwd(profiles::working_dir(spec));
+        let cwd = profiles::working_dir(spec)?;
+        let task_dir = if matches!(spec, Spec::Custom(c) if c.strict_cwd && !c.read_only) {
+            Some(std::fs::canonicalize(&cwd).map_err(|e| e.to_string())?)
+        } else {
+            None
+        };
+        cmd.cwd(cwd);
         cmd.env("TERM", "xterm-256color");
         cmd.env("COLORTERM", "truecolor");
 
-        let child = pair
-            .slave
-            .spawn_command(cmd)
-            .map_err(|e| format!("Cannot start {}: {e}", resolved.file))?;
-        // The slave handle must be dropped here: while it is open the master
-        // never sees EOF when the child exits.
-        drop(pair.slave);
-
-        let pid = child.process_id();
-        let killer = child.clone_killer();
+        // Acquire both handles before spawning so setup errors leave no writer.
         let reader = pair
             .master
             .try_clone_reader()
@@ -123,22 +122,37 @@ impl SessionManager {
             .take_writer()
             .map_err(|e| format!("Cannot write to the terminal: {e}"))?;
 
+        // Check and reserve atomically, including across board switches. The
+        // entry stays until the child exits and its reader has been released.
+        let mut map = self.sessions.lock().unwrap();
+        let mut writers = self.writers.lock().unwrap();
+        if let Some(path) = &task_dir {
+            if writers.values().any(|other| path.starts_with(other) || other.starts_with(path)) {
+                return Err("Another task is still writing in this folder".into());
+            }
+        }
+        let child = pair.slave.spawn_command(cmd)
+            .map_err(|e| format!("Cannot start {}: {e}", resolved.file))?;
+        drop(pair.slave);
+        let pid = child.process_id();
+        let killer = child.clone_killer();
+        if let Some(path) = task_dir {
+            writers.insert(id.to_owned(), path);
+        }
+        drop(writers);
         let session = Arc::new(Session {
             master: Mutex::new(pair.master),
             writer: Mutex::new(writer),
             killer: Mutex::new(killer),
             pid,
         });
-        self.sessions
-            .lock()
-            .unwrap()
-            .insert(id.to_string(), session);
+        map.insert(id.to_string(), session);
+        drop(map);
 
         let app_handle = app.clone();
         let session_id = id.to_string();
-        std::thread::spawn(move || {
+        let reader_thread = std::thread::spawn(move || {
             let mut reader = reader;
-            let mut child = child;
             let mut decoder = Utf8Stream::new();
             let mut buf = [0u8; 8192];
             loop {
@@ -170,10 +184,19 @@ impl SessionManager {
                 );
             }
 
-            let code = child.wait().map(|status| status.exit_code()).unwrap_or(0);
-            app_handle
-                .state::<SessionManager>()
-                .remove_finished(&session_id);
+        });
+
+        // ConPTY can keep stdout open until the master drops. Wait independently,
+        // close the console, then drain the reader before notifying the board.
+        let app_handle = app.clone();
+        let session_id = id.to_owned();
+        std::thread::spawn(move || {
+            let mut child = child;
+            let code = child.wait().map(|status| status.exit_code()).unwrap_or(1);
+            let manager = app_handle.state::<SessionManager>();
+            manager.remove_finished(&session_id);
+            let _ = reader_thread.join();
+            manager.writers.lock().unwrap().remove(&session_id);
             app_handle.state::<Hooks>().clear(&session_id);
             let _ = app_handle.emit(
                 "pty:exit",
@@ -188,7 +211,8 @@ impl SessionManager {
     }
 
     fn remove_finished(&self, id: &str) {
-        self.sessions.lock().unwrap().remove(id);
+        let finished = self.sessions.lock().unwrap().remove(id);
+        drop(finished);
     }
 
     pub fn write(&self, id: &str, data: &str) -> Result<(), String> {
@@ -227,7 +251,9 @@ impl SessionManager {
     }
 
     pub fn kill(&self, id: &str) {
-        let session = self.sessions.lock().unwrap().remove(id);
+        // Keep the reservation in the map until termination has been requested,
+        // so a task promoted immediately cannot start beside a dying writer.
+        let session = self.sessions.lock().unwrap().get(id).cloned();
         let Some(session) = session else {
             return;
         };
@@ -235,6 +261,10 @@ impl SessionManager {
         let killer = session.killer.lock();
         if let Ok(mut killer) = killer {
             let _ = killer.kill();
+        }
+        let mut map = self.sessions.lock().unwrap();
+        if map.get(id).map(|s| std::sync::Arc::ptr_eq(s, &session)).unwrap_or(false) {
+            map.remove(id);
         }
     }
 

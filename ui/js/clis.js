@@ -48,6 +48,8 @@
       row.append(start, remove);
       return row;
     }));
+    N.customClis = clis;
+    if (N.board) N.board.agentsChanged();
   }
 
   $('#add-cli').addEventListener('click', () => {

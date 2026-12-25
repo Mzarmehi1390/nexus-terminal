@@ -21,24 +21,55 @@ Rust backend (`src-tauri/src/`):
 - `hooks.rs`: Claude Code status hooks — one generated settings file and state
   file per session, with a background watcher that emits state changes
 - `git.rs`: worktrees for agents, their changes and the full patch
-- `files.rs`: the editor's read and write (plain text, up to 2 MB)
+- `files.rs`: the editor's file service — UTF-8-safe chunked reads, page-by-page
+  folder listing, quick-open index, project-wide search and replace, stat and
+  atomic metadata for disk-change checks
 - `browser.rs`: the built-in browser — its own window with a toolbar webview and
   a page webview, navigation history kept in Rust
 - `system.rs`: CPU, memory, uptime and host information
 
 Interface (`ui/`):
 
-- `index.html`, `styles.css`: the main window (sidebar, tabs, split panes, room,
-  editor, dialogs)
+- `index.html`, `styles.css`, `project.css`, `editor.css`: the main window
+  (sidebar, tabs, split panes, room, project workspace, editor, dialogs)
 - `browser.html`, `browser.css`, `home.html`, `home.css`: the built-in browser's
   toolbar and home page
 - `js/`: the interface modules (core helpers and inline SVG icons, theme, RTL
   shaping, sessions, panes, room, agents, composer, search, editor, browser,
   status, CLIs, worktrees, SSH, diff, settings, shortcuts, persistence, app)
-- `vendor/`: xterm.js, addon-fit and addon-search (MIT)
+- `vendor/`: xterm.js, addon-fit and addon-search, and CodeMirror 5 with its
+  search, folding, bracket, comment, mode and syntax modules (MIT)
 
 ## Features
 
+- **AI planning**: "Plan with AI" sends a goal and constraints to a selected
+  installed planner CLI in a live terminal. The planner writes a JSON draft to a
+  temporary file inside the project; no board task starts until the draft is
+  reviewed. The draft editor lets you change every subtask's title, description,
+  priority, suggested agent, acceptance criteria, related files and dependency
+  checkboxes (plus add or remove subtasks). Cyclic dependencies block approval;
+  overlapping file scopes are listed as warnings, marking whether dependencies
+  order the two tasks or they may run in parallel. Approved subtasks become
+  queued tasks, independent roots start automatically, and dependents wait for
+  each prerequisite to be approved as done. A failed task blocks only its
+  transitive dependents. "Run limits" sets the global concurrent-task ceiling
+  and each agent's capacity (default 2/2, range 1–8); queued work starts as
+  slots free up. The planner is instructed to read only; its temporary file is
+  removed afterward.
+- **Project workspace**: Select Project → Open folder (native Windows picker via
+  `rfd`, or type a path). Enter a goal, then create tasks manually or click an
+  installed agent to preselect it. Run sends the goal, task, priority and
+  acceptance criteria to its interactive CLI. If startup asks for setup or
+  readiness is unclear, finish setup in the terminal and click Send task now.
+  Click a card for its full terminal, answer on the card, or stop and run again.
+  Drag either divider or use its arrow keys. Git tasks use a separate worktree
+  based on HEAD (not uncommitted files), preserving the selected subdirectory
+  and reusing the same branch on retry. A non-Git folder has one active board
+  writer; other requested tasks wait. This does not lock out external programs.
+  Neither silence nor process exit closes a task: choose Review and approve it
+  explicitly. Approval ends a live task without merging or deleting its files.
+  Boards and recent output previews are saved locally by folder. On reopening,
+  queued and live tasks are marked Interrupted and never restarted automatically.
 - **Sessions**: PowerShell, Command Prompt and WSL, plus every AI CLI found on
   PATH (Claude Code, Codex, Gemini CLI, Qwen Code, OpenCode, Crush, Aider, Goose,
   Amp, Copilot CLI, Cursor Agent) listed automatically under "AI agents". Add
@@ -65,8 +96,21 @@ Interface (`ui/`):
   and close. Its first page is a home page with a search box and quick links. The
   page webview is outside every Tauri capability, so pages never get the IPC
   bridge.
-- **Editor**: a side panel for reading and saving plain-text files up to 2 MB,
-  with unsaved-change indicator and Ctrl+S.
+- **Editor**: a full project editor. The explorer loads folders lazily page by
+  page and large files in UTF-8-safe chunks; quick open (Ctrl+P) indexes the
+  project (skipping build folders) and ranks files by name. Open files get tabs in
+  one or two resizable columns, line numbers, syntax highlighting for common
+  languages, code folding, bracket matching, comment toggling and multiple cursors
+  (Ctrl+Alt+Up/Down, Ctrl+D). Find and replace works in the active file (Ctrl+F /
+  Ctrl+H) and across the project (Ctrl+Shift+F) with match-case and whole-word
+  options. Code stays left-to-right while Persian text inside it keeps its
+  right-to-left shaping and order; prose and plain-text files default to RTL when
+  Persian dominates, and the direction button cycles Auto/LTR/RTL per file. If a
+  file changes on disk while it has unsaved edits, a banner and save-time check
+  open a line-by-line comparison of the disk version against your edits before
+  anything is overwritten or discarded. "Attach to task" adds the selected text
+  (or current line), file path and line range straight to a project task's
+  description and related files, either as a new task or an existing one.
 - **SSH**: saved connections started through the Windows OpenSSH client.
   Credentials stay in ssh-agent or the key file.
 - **Persian and right-to-left text**: output is shaped and ordered before it
@@ -164,7 +208,12 @@ both the portable executable and the installer as artifacts of the run.
 - Ctrl+Shift+ArrowRight / ArrowDown: split the active pane right / down
 - Ctrl+Shift+C or Ctrl+C with a selection: copy
 - Ctrl+V / Ctrl+Shift+V: paste
-- Ctrl+S in the editor: save
+- In the editor: Ctrl+S / Ctrl+Shift+S save the active file / all files; Ctrl+P
+  opens quick open; Ctrl+F / Ctrl+H find and replace in the file; Ctrl+Shift+F
+  finds in the project; Ctrl+D adds the next occurrence as a cursor; Ctrl+Alt+Up
+  and Ctrl+Alt+Down add cursors on the line above or below; Esc returns to one
+  cursor or closes find/quick open; Alt+Z toggles line wrapping; Ctrl+W closes the
+  active tab; Ctrl+PageUp / Ctrl+PageDown switch tabs; Ctrl+/ toggles a comment
 
 ## Notes
 

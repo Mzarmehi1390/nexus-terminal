@@ -1,5 +1,60 @@
 # Changelog
 
+## Unreleased — multi-file project editor
+
+- Replaced the single-file editor panel with a full project editor view: lazy file
+  tree with paged folders, quick open with a bounded project file index, tabs in
+  one or two resizable columns, and per-tab unsaved and disk-change markers.
+- Added CodeMirror editing with line numbers, syntax highlighting for common
+  languages, code folding, bracket matching, comment toggling and multiple
+  cursors, plus in-file find and replace.
+- Added project-wide find and replace (match case, whole word) with grouped
+  results that jump to the exact line and column, and bounded background walking
+  that skips build folders and binary/huge files.
+- Code files keep a left-to-right base direction while Persian text inside them
+  renders correctly; prose defaults to RTL based on its content, and the
+  direction control cycles Auto/LTR/RTL for the active file.
+- Large files load in UTF-8-safe chunks with Load more / Load all and automatic
+  full loading before saving; folders list 200 entries at a time with Show more.
+- Disk changes are polled and checked again before saving. A file changed on disk
+  with unsaved edits shows a banner and a line-by-line comparison with Reload from
+  disk, Keep my edits, and Save mine over disk.
+- Added "Attach to task": the selected text (or current line), file path and line
+  range can be attached directly to a new or existing project task, updating its
+  description and related files.
+- Added Rust tests for chunked UTF-8 reading, paged directory listing, file index
+  limits, project search/replace and file metadata, plus Node tests for the editor
+  helpers, task attachment, asset references and UI script syntax.
+
+## Unreleased — AI planning and scheduling
+
+- Added "Plan with AI": a selected installed planner runs in the project folder
+  and writes a JSON draft. Draft editing covers subtasks, related files,
+  dependencies, acceptance criteria and suggested agent. Nothing is queued for
+  execution before approval.
+- Draft validation shows dependency cycles (blocking approval) and file-scope
+  overlaps. Approved tasks start automatically when independent, within a global
+  concurrency ceiling and per-agent capacities editable under Run limits.
+- Dependencies wait for approval-as-done; a failed task blocks only its transitive
+  dependents, and independent queued work keeps running.
+- Added bounded project file listing and temporary plan-file commands in Rust,
+  plus read-only planning sessions that do not take the shared writer lock.
+
+## Unreleased — project workspace
+
+- Added a per-folder project workspace: board, resizable task/agents/terminal
+  panels, installed-agent assignments, priorities, descriptions, acceptance
+  criteria and a project goal. Each board is saved separately by folder.
+- Tasks run on the selected installed CLI in the project folder. Git projects
+  use an idempotent worktree per task that preserves the selected subfolder;
+  non-Git folders allow one active board writer, with queued tasks promoted in
+  priority order.
+- Card controls: live output and full terminal, reply/input prompt, stop, Run
+  again, and explicit Review → Approve & close. Process exit is never treated as
+  approval; silence is not completion.
+- Reopening the app marks queued/running tasks as Interrupted and never starts
+  them automatically. Native folder selection uses `rfd` on Windows.
+
 ## 2.0.0 — the Rust rewrite
 
 Nexus Terminal was rewritten from Electron and Node into a Tauri 2 application:

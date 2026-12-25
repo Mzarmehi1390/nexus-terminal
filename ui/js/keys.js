@@ -39,8 +39,15 @@
     // field; the terminal's own helper textarea is not a form field for this.
     if (document.querySelector('dialog[open]')) return;
     if (isEditable(document.activeElement) && !document.activeElement.closest('.xterm')) return;
+    // The editor owns its own shortcuts: find, quick open, save and split tabs.
+    if (N.store.view === 'editor') return;
 
     const k = e.key.toLowerCase();
+    // Never close or split a hidden regular terminal from a task's PTY.
+    if (N.store.view === 'project' && e.shiftKey && ['w', 'f', 'arrowright', 'arrowdown'].includes(k)) {
+      e.preventDefault();
+      return;
+    }
     if (k === 'tab') N.sessions.cycle(e.shiftKey ? -1 : 1);
     else if (e.shiftKey && e.key === 'ArrowRight' && N.store.active) N.view.split(N.store.active, 'row');
     else if (e.shiftKey && e.key === 'ArrowDown' && N.store.active) N.view.split(N.store.active, 'col');

@@ -7,7 +7,11 @@
   const invoke = N.bridge.invoke;
   let seq = 0;
 
-  const find = (id) => store.sessions.find((s) => s.id === id) || null;
+  const find = (id) =>
+    store.sessions.find((s) => s.id === id) ||
+    store.boardSessions.find((s) => s.id === id) ||
+    null;
+  const all = () => store.sessions.concat(store.boardSessions);
 
   // Names stay dense: after one closes, the next of the same kind takes the freed
   // number, so two open sessions are always "… 1" and "… 2". Only auto-generated
@@ -46,6 +50,7 @@
   // restored; it is optional otherwise.
   async function create(spec, name, options = {}) {
     const n = ++seq;
+    const owner = options.owner === 'board' || options.owner === 'planner' ? options.owner : null;
     const base = typeof spec === 'string' ? (config.LABEL[spec] || spec) : (spec.name || 'Session');
     const pane = h('div', 'pane');
     const term = new Terminal({
@@ -54,7 +59,7 @@
       fontSize: 13,
       lineHeight: 1.25,
       letterSpacing: 0,
-      scrollback: 10000,
+      scrollback: owner ? 6000 : 10000,
       theme: N.theme ? N.theme.terminalTheme() : config.THEME,
     });
     const fitAddon = new FitAddon.FitAddon();
@@ -65,7 +70,8 @@
     const s = {
       id: 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
       name: name || `${base} ${n}`,
-      autoName: !name,
+      owner,
+      autoName: owner ? false : !name,
       autoBase: base,
       profile: spec,
       cwd: spec && typeof spec === 'object' ? spec.cwd || null : null,
@@ -76,6 +82,9 @@
       pane,
       lastOutput: 0,
       exited: false,
+      startError: null,
+      onOutput: typeof options.onOutput === 'function' ? options.onOutput : null,
+      onExit: typeof options.onExit === 'function' ? options.onExit : null,
       checked: true,
       sent: 0,
       prev: 'idle',
@@ -92,34 +101,40 @@
       if (N.find) N.find.onResults(s.id, r);
     });
 
-    store.sessions.push(s);
-    store.active = s;
-    store.view = 'term';
-    // Put the new terminal where the active leaf was, or at the root when there was none.
-    let placed = false;
-    try {
-      (function place(candidate, depth) {
-        if (placed || !candidate || depth > 64) return;
-        if (candidate.type === 'leaf') {
-          if (!candidate.id || !store.sessions.some((x) => x.id === candidate.id && x !== s)) {
-            candidate.id = s.id;
-            delete candidate.pending;
-            placed = true;
+    if (owner) {
+      // Task and planner terminals belong to the workspace. They are never put
+      // in the split layout or saved with the regular terminal sessions.
+      store.boardSessions.push(s);
+    } else {
+      store.sessions.push(s);
+      store.active = s;
+      if (!options.quiet) store.view = 'term';
+      // Put the new terminal where the active leaf was, or at the root when there was none.
+      let placed = false;
+      try {
+        (function place(candidate, depth) {
+          if (placed || !candidate || depth > 64) return;
+          if (candidate.type === 'leaf') {
+            if (!candidate.id || !store.sessions.some((x) => x.id === candidate.id && x !== s)) {
+              candidate.id = s.id;
+              delete candidate.pending;
+              placed = true;
+            }
+          } else {
+            place(candidate.a, depth + 1);
+            place(candidate.b, depth + 1);
           }
-        } else {
-          place(candidate.a, depth + 1);
-          place(candidate.b, depth + 1);
-        }
-      })(store.layout, 0);
-    } catch (err) {
-      // A layout we cannot walk: this session simply takes the whole stage.
-      store.layout = { type: 'leaf', id: s.id };
-    }
-    N.view.addTab(s);
-    renumber();
-    if (!options.quiet) {
-      N.view.render();
-      if (N.persistence) N.persistence.save();
+        })(store.layout, 0);
+      } catch (err) {
+        // A layout we cannot walk: this session simply takes the whole stage.
+        store.layout = { type: 'leaf', id: s.id };
+      }
+      N.view.addTab(s);
+      renumber();
+      if (!options.quiet) {
+        N.view.render();
+        if (N.persistence) N.persistence.save();
+      }
     }
 
     term.open(pane);
@@ -138,19 +153,20 @@
       });
     } catch (err) {
       s.exited = true;
-      const message = err && err.message ? err.message : String(err);
-      term.write(`\r\n\x1b[31m${message}\x1b[0m\r\n`);
+      s.startError = err && err.message ? err.message : String(err);
+      term.write(`\r\n\x1b[31m${s.startError}\x1b[0m\r\n`);
     }
     N.agents.tick();
     return s;
   }
 
   function close(s) {
-    const idx = store.sessions.indexOf(s);
+    const list = s.owner ? store.boardSessions : store.sessions;
+    const idx = list.indexOf(s);
     if (idx < 0) return;
     if (N.find && N.find.current() === s) N.find.close();
     if (N.rtl) N.rtl.dispose(s);
-    invoke('pty_kill', { id: s.id }).catch(() => {});
+    if (!s.exited) invoke('pty_kill', { id: s.id }).catch(() => {});
     if (s.resizeObserver) s.resizeObserver.disconnect();
     try {
       s.term.dispose();
@@ -159,7 +175,12 @@
     }
     s.pane.remove();
     if (s.tab) s.tab.remove();
-    store.sessions.splice(idx, 1);
+    list.splice(idx, 1);
+
+    if (s.owner) {
+      if (s.card) s.card = null;
+      return;
+    }
 
     // Remove its leaf from the split tree. The node that held it becomes the child
     // that survives — the tree must never keep two references to the same subtree.
@@ -236,13 +257,76 @@
   // multi-line prompt.
   function send(s, text) {
     if (!s || s.exited || typeof text !== 'string' || !text.trim()) return false;
-    queue(s, () => invoke('pty_write', { id: s.id, data: '\x1b[200~' + text + '\x1b[201~' }));
-    queue(s, () => new Promise((resolve) => setTimeout(resolve, config.SEND_ENTER_DELAY)));
-    queue(s, () => invoke('pty_write', { id: s.id, data: '\r' }));
+    queue(s, () => submit(s, text));
     s.sent++;
     N.agents.tick();
     return true;
   }
 
-  N.sessions = { create, find, fit, close, select, cycle, copy, paste, send, queue, renumber };
+  // Plain text for card previews: escape sequences are removed, while Unicode
+  // text is kept as it is. The xterm buffer remains the exact terminal view.
+  const ANSI_RE = /\x1b\[[0-?]*[ -/]*[@-~]|\x9b[0-?]*[ -/]*[@-~]|\x1b\][^\x07]*(?:\x07|\x1b\\)|\x1b[()][0-9A-Za-z]|\x1b[@-Z\\-_]/g;
+
+  function plain(data) {
+    return String(data)
+      .replace(ANSI_RE, '')
+      .replace(/\r\n/g, '\n')
+      .replace(/\r/g, '\n')
+      .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, '');
+  }
+
+  function feed(s, data) {
+    if (!s || !data) return;
+    const text = plain(data);
+    if (s.onOutput) {
+      try {
+        s.onOutput(text);
+      } catch {
+        // A card that has been rebuilt must not stop terminal output.
+      }
+    }
+  }
+
+  // One exit path for a regular or board session. Board tasks use onExit to move
+  // to "needs review"; they are never marked done from here.
+  function markExited(s, code) {
+    if (!s || s._exitMarked) return;
+    s._exitMarked = true;
+    s.exited = true;
+    s.exact = null;
+    s.term.write(`\r\n\x1b[90m[process exited with code ${code}]\x1b[0m\r\n`);
+    if (s.onExit) {
+      try {
+        s.onExit(code);
+      } catch {
+        // A disposed runtime is ignored.
+      }
+    }
+  }
+
+  async function submit(s, text) {
+    const write = (data) => {
+      if (s.exited || !find(s.id)) throw new Error('The agent exited before submission.');
+      return invoke('pty_write', { id: s.id, data });
+    };
+    // Non-TUI line readers cannot accept literal bracket markers or embedded Enters.
+    const data = s.owner && s.term.modes && !s.term.modes.bracketedPasteMode
+      ? text.replace(/[\r\n]+/g, ' ')
+      : '\x1b[200~' + text + '\x1b[201~';
+    await write(data);
+    await new Promise((resolve) => setTimeout(resolve, config.SEND_ENTER_DELAY));
+    await write('\r');
+  }
+
+  // Board callers wait for both writes before reporting delivery or clearing input.
+  function deliver(s, text) {
+    const next = s.queue.then(() => submit(s, text.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, '')));
+    s.queue = next.catch(() => {});
+    return next;
+  }
+
+  N.sessions = {
+    create, find, all, fit, close, select, cycle, copy, paste, send, queue, deliver,
+    renumber, feed, markExited,
+  };
 })();

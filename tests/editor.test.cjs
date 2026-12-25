@@ -1,0 +1,106 @@
+// Fast static checks for the editor interface: parse every UI script, verify
+// every ID and local asset it reaches exists, and make sure the vendored
+// CodeMirror files are all present in the repository.
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { readFileSync, existsSync, readdirSync } = require('node:fs');
+const vm = require('node:vm');
+const path = require('node:path');
+
+const ui = path.join(__dirname, '../ui');
+const html = readFileSync(path.join(ui, 'index.html'), 'utf8');
+const coreSrc = readFileSync(path.join(ui, 'js/core.js'), 'utf8');
+const editorSrc = readFileSync(path.join(ui, 'js/editor.js'), 'utf8');
+
+test('interface scripts parse as valid JavaScript', () => {
+  const files = ['core.js', 'editor-core.js', 'editor.js', 'view.js', 'app.js', 'keys.js', 'board.js', 'plan.js'];
+  for (const name of files) {
+    const source = readFileSync(path.join(ui, 'js', name), 'utf8');
+    assert.doesNotThrow(() => new vm.Script(source, { filename: name }), name + ' should parse');
+  }
+});
+
+test('every local script and stylesheet referenced by index.html exists', () => {
+  const refs = [];
+  const re = /(?:src|href)="([^"]+)"/g;
+  let match;
+  while ((match = re.exec(html))) {
+    const value = match[1];
+    if (/^(https?:|data:|#|mailto:)/.test(value)) continue;
+    refs.push(value);
+  }
+  assert.ok(refs.length > 10);
+  for (const ref of refs) {
+    assert.ok(existsSync(path.join(ui, ref)), 'missing asset: ' + ref);
+  }
+  assert.ok(existsSync(path.join(ui, 'js/editor.js')));
+  assert.ok(existsSync(path.join(ui, 'js/editor-core.js')));
+  assert.ok(existsSync(path.join(ui, 'editor.css')));
+});
+
+test('index.html has unique IDs and every editor ID selector exists', () => {
+  const ids = new Set();
+  const idRe = /\bid="([^"]+)"/g;
+  let match;
+  while ((match = idRe.exec(html))) {
+    assert.ok(!ids.has(match[1]), 'duplicate id: ' + match[1]);
+    ids.add(match[1]);
+  }
+  for (const file of ['editor.js', 'view.js']) {
+    const source = readFileSync(path.join(ui, 'js', file), 'utf8');
+    const selRe = /\$\('#([A-Za-z0-9_-]+)'\)/g;
+    while ((match = selRe.exec(source))) {
+      assert.ok(ids.has(match[1]), file + ' references missing #' + match[1]);
+    }
+  }
+  assert.ok(ids.has('editor'));
+  assert.ok(ids.has('conflict-dialog'));
+  assert.ok(ids.has('attach-dialog'));
+  assert.ok(ids.has('edit-quick'));
+  assert.ok(ids.has('task-files'));
+});
+
+test('icons used by the editor and markup exist in core.js', () => {
+  const iconBlock = coreSrc.slice(coreSrc.indexOf('const ICONS = {'), coreSrc.indexOf('const SVG_NS'));
+  const iconNames = new Set();
+  const keyRe = /^\s{4}(?:'([^']+)'|([A-Za-z][A-Za-z0-9]*)):\s*'/gm;
+  let match;
+  while ((match = keyRe.exec(iconBlock))) {
+    iconNames.add(match[1] || match[2]);
+  }
+  assert.ok(iconNames.has('search'));
+  assert.ok(iconNames.has('replace'));
+  assert.ok(iconNames.has('save-all'));
+  const attrRe = /data-icon(?:-before)?="([^"]+)"/g;
+  while ((match = attrRe.exec(html))) {
+    assert.ok(iconNames.has(match[1]), 'missing icon for markup: ' + match[1]);
+  }
+  for (const file of ['editor.js', 'view.js']) {
+    const source = readFileSync(path.join(ui, 'js', file), 'utf8');
+    const callRe = /\bicon\('([^']+)'\)/g;
+    while ((match = callRe.exec(source))) {
+      assert.ok(iconNames.has(match[1]), file + ' uses missing icon: ' + match[1]);
+    }
+  }
+});
+
+test('vendored CodeMirror files cover the modes used by the editor', () => {
+  const vendor = path.join(ui, 'vendor/codemirror');
+  assert.ok(existsSync(path.join(vendor, 'codemirror.js')));
+  assert.ok(existsSync(path.join(vendor, 'codemirror.css')));
+  assert.ok(existsSync(path.join(vendor, 'addon/search/searchcursor.js')));
+  assert.ok(existsSync(path.join(vendor, 'addon/fold/foldgutter.js')));
+  for (const dir of readdirSync(vendor, { withFileTypes: true })) {
+    if (!dir.isDirectory()) continue;
+  }
+  const modeDirs = readdirSync(path.join(vendor, 'mode')).filter(name => name !== 'meta.js');
+  assert.ok(modeDirs.length >= 15);
+  const scriptRe = /<script src="vendor\/codemirror\/([^"]+)"/g;
+  let match;
+  let count = 0;
+  while ((match = scriptRe.exec(html))) {
+    count += 1;
+    assert.ok(existsSync(path.join(vendor, match[1])), 'missing CodeMirror file: ' + match[1]);
+  }
+  assert.ok(count >= 20);
+});

@@ -465,7 +465,7 @@
       // Storage is unavailable; the choice lasts until the app closes.
     }
     // Anything still buffered goes out as it came in.
-    for (const s of N.store.sessions) flush(s, true);
+    for (const s of N.store.sessions.concat(N.store.boardSessions || [])) flush(s, true);
     paintToggle();
     if (N.settings) N.settings.paint();
   }

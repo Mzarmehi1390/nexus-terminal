@@ -21,6 +21,14 @@ pub struct CustomSpec {
     pub command: String,
     #[serde(default)]
     pub cwd: Option<String>,
+    /// A board task must never quietly start in the home folder when its
+    /// project or worktree folder is missing.
+    #[serde(default)]
+    pub strict_cwd: bool,
+    /// A planning session reads the project but never edits it, so it does not
+    /// take the shared-folder writer reservation.
+    #[serde(default)]
+    pub read_only: bool,
 }
 
 impl Spec {
@@ -80,7 +88,15 @@ const UTF8: &str = "[Console]::InputEncoding=[Text.Encoding]::UTF8; [Console]::O
 pub fn resolve(spec: &Spec) -> Result<Resolved, String> {
     match spec {
         Spec::Profile(name) => builtin(name),
-        Spec::Custom(c) => resolve_command(&c.command),
+        Spec::Custom(c) => {
+            let mut resolved = resolve_command(&c.command)?;
+            if c.strict_cwd && resolved.wrap == Wrap::PowerShell {
+                // A task's input must never land at a shell prompt after CLI exit.
+                resolved.args.retain(|arg| arg != "-NoExit");
+                resolved.args.insert(0, "-NoProfile".into());
+            }
+            Ok(resolved)
+        },
     }
 }
 
@@ -219,14 +235,22 @@ pub fn append_settings(resolved: &mut Resolved, settings: &str) {
 
 /// The folder a session starts in: the requested worktree when it still exists,
 /// otherwise the user's home folder.
-pub fn working_dir(spec: &Spec) -> PathBuf {
+pub fn working_dir(spec: &Spec) -> Result<PathBuf, String> {
+    if matches!(spec, Spec::Custom(c) if c.strict_cwd && c.cwd.is_none()) {
+        return Err("No task folder selected".into());
+    }
     if let Some(dir) = spec.cwd() {
         let path = PathBuf::from(dir);
         if path.is_dir() {
-            return path;
+            return Ok(path);
+        }
+        if let Spec::Custom(custom) = spec {
+            if custom.strict_cwd {
+                return Err(format!("Project folder not found: {dir}"));
+            }
         }
     }
-    home_dir()
+    Ok(home_dir())
 }
 
 pub fn home_dir() -> PathBuf {
