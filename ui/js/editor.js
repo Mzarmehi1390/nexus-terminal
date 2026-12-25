@@ -1124,7 +1124,13 @@
     if (!found) return;
     const exists = sels.some((sel) => CodeMirror.cmpPos(sel.anchor, found.from) === 0
       && CodeMirror.cmpPos(sel.head, found.to) === 0);
-    if (!exists) cm.addSelection(found.from, found.to);
+    if (exists) return;
+    const ranges = sels.map((sel) => ({
+      anchor: { line: sel.anchor.line, ch: sel.anchor.ch },
+      head: { line: sel.head.line, ch: sel.head.ch },
+    }));
+    ranges.push({ anchor: { line: found.from.line, ch: found.from.ch }, head: { line: found.to.line, ch: found.to.ch } });
+    cm.setSelections(ranges, ranges.length - 1);
     cm.focus();
   }
 
@@ -1369,6 +1375,10 @@
     if (!state.initialized) return;
     if (!state.root) {
       setStatusMessage('Open a folder first.', 'error');
+      return;
+    }
+    if (state.quick.open) {
+      els.quickInput.focus();
       return;
     }
     state.quick.open = true;

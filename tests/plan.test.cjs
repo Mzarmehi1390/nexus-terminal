@@ -31,8 +31,8 @@ test('planner JSON is parsed from fences or prose, files are scoped and agents s
   assert.equal(parsed.draft.subtasks.length, 2);
   assert.equal(parsed.draft.subtasks[0].assignee.command, 'codex');
   assert.equal(parsed.draft.subtasks[1].assignee.command, 'claude');
-  assert.deepEqual(parsed.draft.subtasks[0].relatedFiles, ['src/api.js', 'src/shared/*']);
-  assert.deepEqual(parsed.draft.subtasks[1].dependsOn, ['s1']);
+  assert.deepEqual(Array.from(parsed.draft.subtasks[0].relatedFiles), ['src/api.js', 'src/shared/*']);
+  assert.deepEqual(Array.from(parsed.draft.subtasks[1].dependsOn), ['s1']);
   assert.equal(plan.parsePlan('not json at all', agents, '').ok, false);
 });
 

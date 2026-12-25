@@ -11,6 +11,12 @@ function loadCore() {
   return window.Nexus.editorCore;
 }
 
+// Values built inside the VM have that context's prototypes, which strict deep
+// equality treats as different from the host's arrays and objects.
+function plain(value) {
+  return JSON.parse(JSON.stringify(value));
+}
+
 test('language detection maps common file types and leaves unknown text plain', () => {
   const core = loadCore();
   assert.equal(core.mimeForPath('src/app.ts'), 'text/typescript');
@@ -60,8 +66,8 @@ test('quick open filters and ranks by file name before path', () => {
   assert.equal(found[0], 'src/components/Button.tsx');
   assert.ok(found.includes('src/utils/button-helpers.js'));
   assert.ok(!found.includes('README.md'));
-  assert.deepEqual(core.quickFilter(files, 'zzz', 5), []);
-  assert.deepEqual(core.quickFilter(files, '', 2), files.slice(0, 2));
+  assert.deepEqual(plain(core.quickFilter(files, 'zzz', 5)), []);
+  assert.deepEqual(plain(core.quickFilter(files, '', 2)), plain(files.slice(0, 2)));
 });
 
 test('line diff reports unchanged, added and removed lines with line numbers', () => {
@@ -81,8 +87,8 @@ test('line diff reports unchanged, added and removed lines with line numbers', (
   const sameFour = ops.find((op) => op.type === 'same' && op.text === 'four');
   assert.equal(sameFour.oldLine, 4);
   assert.equal(sameFour.newLine, 4);
-  assert.deepEqual(core.diffLines('same\n', 'same\n'), [{ type: 'same', text: 'same', oldLine: 1, newLine: 1 }]);
-  assert.deepEqual(core.diffLines('', ''), []);
+  assert.deepEqual(plain(core.diffLines('same\n', 'same\n')), [{ type: 'same', text: 'same', oldLine: 1, newLine: 1 }]);
+  assert.deepEqual(plain(core.diffLines('', '')), []);
 });
 
 test('task references include path, line range, snippet and respect the description limit', () => {
