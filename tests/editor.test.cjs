@@ -13,7 +13,10 @@ const coreSrc = readFileSync(path.join(ui, 'js/core.js'), 'utf8');
 const editorSrc = readFileSync(path.join(ui, 'js/editor.js'), 'utf8');
 
 test('interface scripts parse as valid JavaScript', () => {
-  const files = ['core.js', 'editor-core.js', 'lsp.js', 'editor.js', 'view.js', 'app.js', 'keys.js', 'board.js', 'plan.js'];
+  const files = [
+    'core.js', 'sessions.js', 'agents.js', 'collab-core.js', 'collab.js', 'room.js',
+    'editor-core.js', 'lsp.js', 'editor.js', 'view.js', 'app.js', 'keys.js', 'board.js', 'plan.js',
+  ];
   for (const name of files) {
     const source = readFileSync(path.join(ui, 'js', name), 'utf8');
     assert.doesNotThrow(() => new vm.Script(source, { filename: name }), name + ' should parse');
@@ -36,6 +39,7 @@ test('every local script and stylesheet referenced by index.html exists', () => 
   assert.ok(existsSync(path.join(ui, 'js/editor.js')));
   assert.ok(existsSync(path.join(ui, 'js/editor-core.js')));
   assert.ok(existsSync(path.join(ui, 'editor.css')));
+  assert.ok(existsSync(path.join(ui, 'room.css')));
 });
 
 test('index.html has unique IDs and every editor ID selector exists', () => {
@@ -46,7 +50,7 @@ test('index.html has unique IDs and every editor ID selector exists', () => {
     assert.ok(!ids.has(match[1]), 'duplicate id: ' + match[1]);
     ids.add(match[1]);
   }
-  for (const file of ['editor.js', 'view.js']) {
+  for (const file of ['editor.js', 'view.js', 'room.js', 'collab.js', 'app.js']) {
     const source = readFileSync(path.join(ui, 'js', file), 'utf8');
     const selRe = /\$\('#([A-Za-z0-9_-]+)'\)/g;
     while ((match = selRe.exec(source))) {
@@ -64,6 +68,12 @@ test('index.html has unique IDs and every editor ID selector exists', () => {
   assert.ok(ids.has('edit-context'));
   assert.ok(ids.has('edit-status-lsp'));
   assert.ok(ids.has('rename-dialog'));
+  assert.ok(ids.has('room-collab'));
+  assert.ok(ids.has('collab-messages'));
+  assert.ok(ids.has('collab-inbox-list'));
+  assert.ok(ids.has('handoff-dialog'));
+  assert.ok(ids.has('room-task-dialog'));
+  assert.ok(ids.has('agent-profile-dialog'));
 });
 
 test('icons used by the editor and markup exist in core.js', () => {

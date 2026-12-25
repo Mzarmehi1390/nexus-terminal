@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="project.css">
   <link rel="stylesheet" href="editor.css">
+  <link rel="stylesheet" href="room.css">
 </head>
 <body data-side="open" data-view="term" data-composer="on">
   <div id="app">
@@ -93,15 +94,87 @@
               <button id="btn-select" type="button">Select all</button>
               <button id="btn-stop" type="button">Stop selected</button>
             </div>
-            <div id="room-grid"></div>
-            <form id="broadcast" autocomplete="off">
-              <div id="target" class="muted"></div>
-              <div class="compose">
-                <textarea id="prompt" rows="1" dir="auto" spellcheck="false"
-                  placeholder="Prompt for the selected agents. Enter sends, Shift+Enter adds a line, Up recalls the last one."></textarea>
-                <button id="send" type="submit" class="primary" disabled>Send</button>
+            <div id="room-body">
+              <div id="room-main">
+                <div id="room-grid"></div>
+                <form id="broadcast" autocomplete="off">
+                  <div class="room-compose-head">
+                    <div id="target" class="muted"></div>
+                    <button type="button" id="room-direct-clear" class="room-chip" hidden>Clear direct</button>
+                    <div class="spacer"></div>
+                    <span id="room-mention-hint" class="muted"></span>
+                  </div>
+                  <div id="room-mentions" class="mention-menu" hidden></div>
+                  <div class="compose">
+                    <textarea id="prompt" rows="1" dir="auto" spellcheck="false"
+                      placeholder="Message the selected agents, or use @ to mention an agent. Enter sends, Shift+Enter adds a line, Up recalls the last one."></textarea>
+                    <button id="send" type="submit" class="primary" disabled>Send</button>
+                  </div>
+                </form>
               </div>
-            </form>
+              <aside id="room-collab" aria-label="Agent collaboration">
+                <div class="collab-tabs" role="tablist">
+                  <button type="button" id="collab-tab-tasks" role="tab" class="on" aria-selected="true">Tasks <span id="collab-task-count" class="collab-badge" hidden>0</span></button>
+                  <button type="button" id="collab-tab-inbox" role="tab" aria-selected="false">Inbox <span id="collab-inbox-count" class="collab-badge" hidden>0</span></button>
+                </div>
+                <div id="collab-tasks" class="collab-panel">
+                  <div id="collab-task-list-view">
+                    <div class="collab-panel-head">
+                      <span class="collab-panel-title">Task threads</span>
+                      <div class="spacer"></div>
+                      <button type="button" id="collab-new-task" class="small primary" data-icon-before="plus">New task</button>
+                    </div>
+                    <div id="collab-task-list"></div>
+                  </div>
+                  <div id="collab-thread-view" hidden>
+                    <div class="collab-thread-head">
+                      <button type="button" class="icon" id="collab-thread-back" data-icon="arrow-left" title="Back to tasks" aria-label="Back to tasks"></button>
+                      <div class="collab-thread-title-wrap">
+                        <div id="collab-thread-title" class="collab-thread-title"></div>
+                        <div id="collab-thread-meta" class="muted"></div>
+                      </div>
+                      <span id="collab-thread-status" class="status-pill"></span>
+                    </div>
+                    <div id="collab-thread-actions">
+                      <button type="button" class="small" id="collab-thread-edit">Edit</button>
+                      <button type="button" class="small" id="collab-thread-done">Mark done</button>
+                      <button type="button" class="small primary" id="collab-thread-handoff" data-icon-before="send">Hand off</button>
+                    </div>
+                    <div id="collab-thread-details" class="collab-thread-details"></div>
+                    <div id="collab-messages" class="collab-messages" aria-live="polite"></div>
+                    <div class="collab-thread-composer">
+                      <div id="thread-target" class="muted"></div>
+                      <div id="thread-mentions" class="mention-menu" hidden></div>
+                      <div class="compose">
+                        <textarea id="collab-reply" rows="1" dir="auto" spellcheck="false" placeholder="Write in this task thread. Use @Agent to send to one or more agents."></textarea>
+                        <button type="button" id="collab-reply-send" class="primary">Send</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div id="collab-inbox" class="collab-panel" hidden>
+                  <div class="collab-panel-head">
+                    <span class="collab-panel-title">Decisions and errors</span>
+                  </div>
+                  <div class="collab-inbox-filters">
+                    <div class="segment" role="group" aria-label="Inbox type" id="inbox-kind-filter">
+                      <button type="button" data-inbox-kind="all" class="on">All</button>
+                      <button type="button" data-inbox-kind="decision">Decisions</button>
+                      <button type="button" data-inbox-kind="error">Errors</button>
+                    </div>
+                    <select id="inbox-status-filter" aria-label="Inbox status">
+                      <option value="open">Open</option>
+                      <option value="resolved">Resolved</option>
+                      <option value="all">All</option>
+                    </select>
+                    <select id="inbox-agent-filter" aria-label="Filter by agent">
+                      <option value="all">All agents</option>
+                    </select>
+                  </div>
+                  <div id="collab-inbox-list"></div>
+                </div>
+              </aside>
+            </div>
           </section>
 
           <section id="project" hidden aria-label="Project workspace">
@@ -605,6 +678,87 @@
     </form>
   </dialog>
 
+  <dialog id="agent-profile-dialog">
+    <form id="agent-profile-form" autocomplete="off">
+      <h2>Agent profile</h2>
+      <p id="agent-profile-name" class="muted"></p>
+      <label>Role
+        <input id="agent-role" dir="auto" maxlength="120" placeholder="e.g. Backend developer, reviewer, tester">
+      </label>
+      <label>Responsibility scope
+        <input id="agent-scope" dir="auto" maxlength="240" placeholder="e.g. src/auth, API, tests">
+      </label>
+      <label>Current task fallback
+        <input id="agent-current-task" dir="auto" maxlength="200" placeholder="Shown when no task thread is assigned">
+      </label>
+      <p class="muted">Role and scope appear on the agent card. An assigned task thread overrides the fallback task.</p>
+      <p id="agent-profile-error" class="error" role="alert"></p>
+      <menu>
+        <button type="button" id="agent-profile-cancel">Cancel</button>
+        <button type="submit" class="primary">Save profile</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <dialog id="room-task-dialog">
+    <form id="room-task-form" autocomplete="off">
+      <h2 id="room-task-dialog-title">New task</h2>
+      <label>Title
+        <input id="room-task-title" dir="auto" required maxlength="160" spellcheck="false" placeholder="What needs to be done?">
+      </label>
+      <label>Description
+        <textarea id="room-task-desc" dir="auto" rows="3" maxlength="4000" spellcheck="false" placeholder="Context, scope, constraints and decisions"></textarea>
+      </label>
+      <div class="room-form-row">
+        <label>Assignee
+          <select id="room-task-assignee"></select>
+        </label>
+        <label>Status
+          <select id="room-task-status">
+            <option value="open">Open</option>
+            <option value="in_progress">In progress</option>
+            <option value="done">Done</option>
+          </select>
+        </label>
+      </div>
+      <label>Files
+        <textarea id="room-task-files" dir="ltr" rows="2" maxlength="4000" spellcheck="false" placeholder="One file path per line"></textarea>
+      </label>
+      <p class="muted">Files and the description travel with the task when it is handed off.</p>
+      <p id="room-task-error" class="error" role="alert"></p>
+      <menu>
+        <button type="button" id="room-task-cancel">Cancel</button>
+        <button type="submit" class="primary">Save task</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <dialog id="handoff-dialog">
+    <form id="handoff-form" autocomplete="off">
+      <h2>Hand off result</h2>
+      <p id="handoff-task" class="muted"></p>
+      <label>Next agent
+        <select id="handoff-agent" required></select>
+      </label>
+      <label>Summary
+        <textarea id="handoff-summary" dir="auto" rows="4" maxlength="4000" spellcheck="false" placeholder="What is done, what remains, key decisions and risks"></textarea>
+      </label>
+      <label>Files
+        <textarea id="handoff-files" dir="ltr" rows="3" maxlength="4000" spellcheck="false" placeholder="One file path per line"></textarea>
+      </label>
+      <div class="handoff-tools">
+        <button type="button" id="handoff-collect" class="small" data-icon-before="git-branch">Collect changed files</button>
+        <span id="handoff-file-note" class="muted"></span>
+      </div>
+      <p class="muted">The next agent receives the summary and files, and the task thread records the handoff.</p>
+      <p id="handoff-error" class="error" role="alert"></p>
+      <menu>
+        <button type="button" id="handoff-cancel">Cancel</button>
+        <button type="submit" class="primary">Hand off</button>
+      </menu>
+    </form>
+  </dialog>
+
   <dialog id="settings-dialog">
     <form id="settings-form" autocomplete="off">
       <h2>Settings</h2>
@@ -675,6 +829,8 @@
   <script src="js/theme.js"></script>
   <script src="js/rtl.js"></script>
   <script src="js/sessions.js"></script>
+  <script src="js/collab-core.js"></script>
+  <script src="js/collab.js"></script>
   <script src="js/keys.js"></script>
   <script src="js/view.js"></script>
   <script src="js/agents.js"></script>

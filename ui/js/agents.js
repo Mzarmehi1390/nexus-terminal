@@ -42,8 +42,16 @@
     for (const s of N.sessions.all()) {
       const st = state(s);
       if (st !== s.prev) {
+        const previous = s.prev;
         notify(s, st);
         s.prev = st;
+        if (N.collab && typeof N.collab.onState === 'function') {
+          try {
+            N.collab.onState(s, st, previous);
+          } catch (err) {
+            // Collaboration status tracking must not stop agent updates.
+          }
+        }
       }
       if (s.tabDot) s.tabDot.className = 'dot ' + st;
       if (s.leafDot && s.leafDot.isConnected) s.leafDot.className = 'dot ' + st;

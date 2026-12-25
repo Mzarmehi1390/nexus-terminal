@@ -39,8 +39,9 @@ Interface (`ui/`):
 - `browser.html`, `browser.css`, `home.html`, `home.css`: the built-in browser's
   toolbar and home page
 - `js/`: the interface modules (core helpers and inline SVG icons, theme, RTL
-  shaping, sessions, panes, room, agents, composer, search, editor, browser,
-  status, CLIs, worktrees, SSH, diff, settings, shortcuts, persistence, app)
+  shaping, sessions, collaboration store and helpers, panes, room, agents,
+  composer, search, editor, browser, status, CLIs, worktrees, SSH, diff,
+  settings, shortcuts, persistence, app)
 - `vendor/`: xterm.js, addon-fit and addon-search, and CodeMirror 5 with its
   search, folding, bracket, comment, mode and syntax modules (MIT)
 
@@ -87,9 +88,17 @@ Interface (`ui/`):
   Ctrl+Shift+ArrowRight / ArrowDown; dividers drag to resize and the layout is
   restored on the next start. Closing a session collapses its pane.
 - **Agent Room**: every session as a card with its live terminal, a status
-  (Working, Needs input, Idle, Exited), prompts sent and last output. One prompt
-  can be broadcast to every checked agent. Cards expand to full size. Stop
-  selected sends Ctrl+C.
+  (Working, Needs input, Idle, Exited) marked exact (Claude Code hooks or process
+  exit) or estimated from terminal activity, plus role, responsibility scope,
+  current assigned task, last event and prompts sent. Cards expand to full size;
+  Stop selected sends Ctrl+C. The room includes a collaboration sidebar:
+  task threads keep a conversation per task with files and summaries and support
+  handing the result off to the next agent with the summary and file list;
+  direct messages go to one agent, group messages go only to the checked selected
+  agents, and @mentions can address one or several agents in a thread. Decision
+  requests and errors are collected in a filterable Inbox (type, status, agent)
+  where a reply is sent to the exact session that raised the item. Agent roles,
+  scopes and task threads are saved locally with the chat history.
 - **Exact status for Claude Code**: sessions run `claude --settings` with a
   generated settings file whose hooks write the real state. The user's own
   settings are never touched. "Claude status hooks" in the sidebar turns this off.

@@ -1,5 +1,26 @@
 # Changelog
 
+## Unreleased — Agent Room collaboration hub
+
+- Agent cards now show role, responsibility scope, current task, last event and
+  exact or estimated status next to the live terminal; roles, scopes and fallback
+  tasks are editable and saved locally.
+- Added direct messages to a single agent and kept group messages restricted to
+  the checked, running recipients. Mention suggestions insert `@Agent` names.
+- Added a task thread per task: conversation messages, mentioned agents, files,
+  summaries, assignee and status, with replies routed to all mentioned live
+  agents or otherwise to the assigned agent.
+- Added result handoff to the next agent with a summary and file list (including
+  collecting changed files from the previous agent's worktree); the task thread
+  records the handoff and the next agent receives a complete prompt.
+- Added a filterable Inbox gathering decision requests (when an agent needs
+  input) and errors (failed commands, output errors, non-zero exits, start
+  failures), with replies sent back to the exact session and automatic resolution
+  when a decision is answered in the terminal.
+- Added collaboration store and pure helper tests for mentions, recipient rules,
+  inbox filters, handoffs, error detection, changed-file extraction and data
+  normalization.
+
 ## Unreleased — language intelligence (LSP)
 
 - Added a local Language Server Protocol backend in Rust for `rust-analyzer`

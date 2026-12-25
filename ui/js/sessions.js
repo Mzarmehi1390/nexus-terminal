@@ -285,6 +285,13 @@
         // A card that has been rebuilt must not stop terminal output.
       }
     }
+    if (N.collab && typeof N.collab.onOutput === 'function') {
+      try {
+        N.collab.onOutput(s, text);
+      } catch {
+        // Collaboration bookkeeping must never stop terminal output.
+      }
+    }
   }
 
   // One exit path for a regular or board session. Board tasks use onExit to move
@@ -295,6 +302,13 @@
     s.exited = true;
     s.exact = null;
     s.term.write(`\r\n\x1b[90m[process exited with code ${code}]\x1b[0m\r\n`);
+    if (N.collab && typeof N.collab.onExit === 'function') {
+      try {
+        N.collab.onExit(s, code);
+      } catch {
+        // Collaboration bookkeeping is best effort.
+      }
+    }
     if (s.onExit) {
       try {
         s.onExit(code);

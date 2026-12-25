@@ -14,7 +14,7 @@
     const s = N.sessions.find(p.id);
     if (!s) return;
     s.lastOutput = Date.now();
-    if (s.owner) N.sessions.feed(s, p.data || '');
+    N.sessions.feed(s, p.data || '');
     if (N.rtl) N.rtl.write(s, p.data || '');
     else s.term.write(p.data || '');
   });
