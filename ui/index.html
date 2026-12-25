@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="editor.css">
   <link rel="stylesheet" href="room.css">
   <link rel="stylesheet" href="runner.css">
+  <link rel="stylesheet" href="reviewer.css">
 </head>
 <body data-side="open" data-view="term" data-composer="on">
   <div id="app">
@@ -47,6 +48,7 @@
         <button class="side-btn" id="go-room" data-icon-before="users">Agent Room</button>
         <button class="side-btn" id="go-editor" data-icon-before="file-text">Editor</button>
         <button class="side-btn" id="go-run" data-icon-before="play">Run &amp; debug</button>
+        <button class="side-btn" id="go-review" data-icon-before="git-branch">Review &amp; merge</button>
         <button class="side-btn" id="toggle-browser" data-icon-before="globe">Browser</button>
       </div>
       <div class="side-foot">
@@ -67,6 +69,7 @@
           <button id="seg-project" type="button">Project</button>
           <button id="seg-editor" type="button">Editor</button>
           <button id="seg-run" type="button">Run</button>
+          <button id="seg-review" type="button">Review</button>
         </div>
         <button class="icon" id="toggle-rtl" data-icon="swap" title="Persian text shaping" aria-label="Toggle Persian text shaping" aria-pressed="true"></button>
         <button class="icon" id="toggle-composer" data-icon="keyboard" title="Toggle the input bar" aria-label="Toggle the input bar" aria-pressed="true"></button>
@@ -543,9 +546,98 @@
             </div>
           </div>
         </section>
+
+        <section id="reviewer" hidden aria-label="Review and merge">
+          <div id="reviewer-shell">
+            <header id="reviewer-head">
+              <div class="reviewer-title">Review &amp; merge</div>
+              <span id="rev-repo" class="rev-repo muted" dir="ltr"></span>
+              <div class="spacer"></div>
+              <button id="rev-refresh" type="button" class="small" data-icon-before="rotate">Refresh</button>
+            </header>
+            <div id="reviewer-body">
+              <aside id="rev-controls" aria-label="Review controls">
+                <section class="rev-card" aria-label="Worktree">
+                  <div class="rev-card-head"><span class="ed-pane-title">Worktree</span></div>
+                  <label class="rev-field">Task or agent worktree
+                    <select id="rev-target"></select>
+                  </label>
+                  <div id="rev-info" class="rev-info"></div>
+                </section>
+                <section class="rev-card" aria-label="Test result">
+                  <div class="rev-card-head"><span class="ed-pane-title">Test result</span></div>
+                  <div id="rev-tests"></div>
+                  <button id="rev-open-report" type="button" class="small" data-icon-before="play" hidden>Open run report</button>
+                </section>
+                <section class="rev-card" aria-label="Request fix">
+                  <div class="rev-card-head"><span class="ed-pane-title">Request fix</span></div>
+                  <label class="rev-field">Feedback for the agent
+                    <textarea id="rev-feedback" rows="3" dir="auto" spellcheck="false" placeholder="What should be fixed in this worktree before merging?"></textarea>
+                  </label>
+                  <button id="rev-request-fix" type="button" class="small" data-icon-before="send">Request fix</button>
+                  <p id="rev-fix-note" class="muted" role="status"></p>
+                </section>
+                <button id="rev-remove" type="button" class="small" data-icon-before="trash" hidden>Clean up worktree…</button>
+              </aside>
+              <section id="rev-main" aria-label="Changes">
+                <div id="rev-top">
+                  <div id="rev-summary" class="muted"></div>
+                  <label id="rev-select-all-wrap"><input type="checkbox" id="rev-select-all"><span>Select all</span></label>
+                  <button id="rev-merge" type="button" class="small primary" data-icon-before="git-branch" disabled>Merge selected…</button>
+                </div>
+                <p id="rev-error" role="alert"></p>
+                <div id="rev-result" hidden>
+                  <div id="rev-result-title"></div>
+                  <div id="rev-result-text" class="muted"></div>
+                  <ul id="rev-result-list"></ul>
+                  <div class="rev-result-actions">
+                    <button id="rev-stash-merge" type="button" class="small primary" hidden>Stash local changes and merge</button>
+                    <button id="rev-overwrite-merge" type="button" class="small primary" hidden>Resolve conflicts with worktree version…</button>
+                  </div>
+                </div>
+                <div id="rev-content">
+                  <div id="rev-files-wrap">
+                    <div id="rev-files-head"><span>Changed files</span><span id="rev-files-count" class="muted"></span></div>
+                    <div id="rev-files"></div>
+                  </div>
+                  <div id="rev-preview-wrap">
+                    <div id="rev-preview-head">
+                      <span id="rev-preview-path">Preview</span>
+                      <span id="rev-preview-meta"></span>
+                    </div>
+                    <pre id="rev-preview"></pre>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </div>
+        </section>
       </div>
     </main>
   </div>
+
+  <dialog id="merge-confirm-dialog">
+    <h2 id="merge-confirm-title">Confirm merge</h2>
+    <p id="merge-confirm-text"></p>
+    <pre id="merge-confirm-list"></pre>
+    <p id="merge-confirm-warning" class="rev-dialog-warning"></p>
+    <menu>
+      <button type="button" id="merge-confirm-cancel">Cancel</button>
+      <button type="button" id="merge-confirm-btn" class="primary">Merge</button>
+    </menu>
+  </dialog>
+
+  <dialog id="remove-worktree-dialog">
+    <h2>Remove worktree</h2>
+    <p id="remove-worktree-text"></p>
+    <label class="ed-check"><input type="checkbox" id="remove-branch-check"><span id="remove-branch-label">Also delete the branch</span></label>
+    <p class="rev-dialog-danger">Removing a worktree discards any uncommitted files in it. Nothing is deleted until you confirm.</p>
+    <p id="remove-worktree-error" class="error" role="alert"></p>
+    <menu>
+      <button type="button" id="remove-worktree-cancel">Cancel</button>
+      <button type="button" id="remove-worktree-confirm" class="primary">Remove</button>
+    </menu>
+  </dialog>
 
   <dialog id="wt-dialog">
     <form id="wt-form" autocomplete="off">
@@ -986,6 +1078,7 @@
   <script src="js/changes.js"></script>
   <script src="js/run-core.js"></script>
   <script src="js/runs.js"></script>
+  <script src="js/review-core.js"></script>
   <script src="js/keys.js"></script>
   <script src="js/view.js"></script>
   <script src="js/agents.js"></script>
@@ -1005,6 +1098,7 @@
   <script src="js/plan.js"></script>
   <script src="js/board.js"></script>
   <script src="js/runner.js"></script>
+  <script src="js/reviewer.js"></script>
   <script src="js/settings.js"></script>
   <script src="js/persistence.js"></script>
   <script src="js/app.js"></script>

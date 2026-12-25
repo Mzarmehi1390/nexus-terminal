@@ -14,17 +14,20 @@
     project: $('#project'),
     editor: $('#editor'),
     runner: $('#runner'),
+    reviewer: $('#reviewer'),
     parked: $('#pane-store'),
     segTerm: $('#seg-term'),
     segRoom: $('#seg-room'),
     segProject: $('#seg-project'),
     segEditor: $('#seg-editor'),
     segRun: $('#seg-run'),
+    segReview: $('#seg-review'),
     btnBack: $('#btn-back'),
     goRoom: $('#go-room'),
     goProject: $('#go-project'),
     goEditor: $('#go-editor'),
     goRun: $('#go-run'),
+    goReview: $('#go-review'),
   };
 
   // The last folder of a worktree path, shown next to the session name.
@@ -268,12 +271,14 @@
     const project = store.view === 'project';
     const editor = store.view === 'editor';
     const run = store.view === 'run';
+    const review = store.view === 'review';
 
     for (const s of sessions) els.parked.appendChild(s.pane);
     els.termHost.replaceChildren();
-    els.stage.hidden = editor || run;
+    els.stage.hidden = editor || run || review;
     els.editor.hidden = !editor;
     els.runner.hidden = !run;
+    els.reviewer.hidden = !review;
     els.termHost.hidden = !term;
     els.room.hidden = !room;
     els.project.hidden = !project;
@@ -283,12 +288,14 @@
     els.segProject.classList.toggle('on', project);
     els.segEditor.classList.toggle('on', editor);
     els.segRun.classList.toggle('on', run);
+    els.segReview.classList.toggle('on', review);
     els.btnBack.hidden = !focused;
     document.body.dataset.view = store.view;
     if (els.goRoom) els.goRoom.classList.toggle('active', room);
     if (els.goProject) els.goProject.classList.toggle('active', project);
     if (els.goEditor) els.goEditor.classList.toggle('active', editor);
     if (els.goRun) els.goRun.classList.toggle('active', run);
+    if (els.goReview) els.goReview.classList.toggle('active', review);
     for (const s of sessions) {
       if (s.tab) s.tab.classList.toggle('active', s === store.active);
     }
@@ -313,6 +320,8 @@
       N.editor.show();
     } else if (run && N.runner) {
       N.runner.show();
+    } else if (review && N.reviewer) {
+      N.reviewer.show();
     }
     N.agents.tick();
     if (N.composer) N.composer.sync();
@@ -340,6 +349,7 @@
   els.segProject.addEventListener('click', () => setView('project'));
   els.segEditor.addEventListener('click', () => setView('editor'));
   els.segRun.addEventListener('click', () => setView('run'));
+  els.segReview.addEventListener('click', () => setView('review'));
 
   N.view = { addTab, render, setView, split };
 })();

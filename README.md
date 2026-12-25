@@ -20,7 +20,8 @@ Rust backend (`src-tauri/src/`):
   parallel
 - `hooks.rs`: Claude Code status hooks — one generated settings file and state
   file per session, with a background watcher that emits state changes
-- `git.rs`: worktrees for agents, their changes and the full patch
+- `git.rs`: worktrees for agents, their changes and the full patch, plus review
+  and selective merge of worktree results into the destination branch
 - `runner.rs`: project run/build/test commands and Node debug launches with
   streamed output, exit codes and process-tree stop
 - `watch.rs`: event-driven file change tracking for the project folder and
@@ -40,15 +41,15 @@ Rust backend (`src-tauri/src/`):
 Interface (`ui/`):
 
 - `index.html`, `styles.css`, `project.css`, `editor.css`, `room.css`,
-  `runner.css`: the main window (sidebar, tabs, split panes, room, project
-  workspace, editor, run view, dialogs)
+  `runner.css`, `reviewer.css`: the main window (sidebar, tabs, split panes,
+  room, project workspace, editor, run view, review view, dialogs)
 - `browser.html`, `browser.css`, `home.html`, `home.css`: the built-in browser's
   toolbar and home page
 - `js/`: the interface modules (core helpers and inline SVG icons, theme, RTL
   shaping, sessions, collaboration store and helpers, live change store and
-  helpers, run store and helpers, panes, room, runner, agents, composer, search,
-  editor, browser, status, CLIs, worktrees, SSH, diff, settings, shortcuts,
-  persistence, app)
+  helpers, run store and helpers, review helpers, panes, room, runner,
+  reviewer, agents, composer, search, editor, browser, status, CLIs,
+  worktrees, SSH, diff, settings, shortcuts, persistence, app)
 - `vendor/`: xterm.js, addon-fit and addon-search, and CodeMirror 5 with its
   search, folding, bracket, comment, mode and syntax modules (MIT)
 
@@ -154,6 +155,19 @@ Interface (`ui/`):
   `--inspect-brk`, applies breakpoints added from a file and line or the editor
   cursor, supports continue and step over/into/out, and shows call frames and
   local variables that can be expanded to inspect nested objects.
+- **Review & merge**: each task worktree or worktree agent can be reviewed
+  against the project repository's current destination branch. The view lists
+  modified, new and deleted files with committed/uncommitted state, shows
+  conflicts when the destination branch changed the same files, previews each
+  file's patch and shows the related task's last test result. Files are chosen
+  with checkboxes and merged into the destination branch as one commit only
+  after an explicit confirmation dialog. Local changes on the destination stop
+  the merge safely and can be stashed before retrying; conflicting files need a
+  second explicit confirmation before the worktree version replaces the
+  destination version. A fix-request box sends the selected files, conflicts
+  and feedback to the running task agent or worktree session. Worktree cleanup
+  requires a confirmation dialog; a dirty worktree is never forced and the
+  branch is deleted only when explicitly chosen.
 - **Language intelligence (LSP)**: Rust files use `rust-analyzer`; JavaScript and
   TypeScript files use `typescript-language-server` from the project's
   `node_modules` or the global npm folder. Servers start lazily only when a

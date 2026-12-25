@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased — review and merge worktree results
+
+- Added Git review and merge commands: a worktree's changes against the
+  destination branch are listed with modified, new and deleted files, per-file
+  patches, committed/uncommitted state, test results and conflicts where the
+  destination branch changed the same files.
+- Added a Review & merge view with target selection for task worktrees and
+  worktree agents, a changed-file list with selection and diff preview, the
+  related task's last run report, and a fix-request box that sends selected
+  files and conflicts to the running task agent or session.
+- Merging copies only the selected files into the checked-out destination
+  branch as one commit after an explicit confirmation dialog. Local changes on
+  the destination stop the merge safely and can be stashed before retrying;
+  files that also changed on the destination need an explicit conflict
+  confirmation before the worktree versions replace them.
+- Added confirmed worktree cleanup: removing a worktree and optionally its
+  branch requires a dialog confirmation, never forces a dirty worktree, and
+  nothing is deleted automatically by a merge.
+- Added Rust tests for review, selective merge, local-change blocking and
+  stashing, conflict handling and confirmed cleanup, plus pure helper tests for
+  diff rows, prompts, messages and risk overlaps.
+
 ## Unreleased — run and debug integration
 
 - Added a Rust command runner that starts project run/build/test commands in a

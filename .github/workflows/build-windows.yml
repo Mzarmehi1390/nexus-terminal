@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Run interface tests
-        run: node --test tests/board.test.cjs tests/plan.test.cjs tests/editor-core.test.cjs tests/editor.test.cjs tests/collab-core.test.cjs tests/collab.test.cjs tests/changes-core.test.cjs tests/changes.test.cjs tests/run-core.test.cjs tests/runs.test.cjs
+        run: node --test tests/board.test.cjs tests/plan.test.cjs tests/editor-core.test.cjs tests/editor.test.cjs tests/collab-core.test.cjs tests/collab.test.cjs tests/changes-core.test.cjs tests/changes.test.cjs tests/run-core.test.cjs tests/runs.test.cjs tests/review-core.test.cjs
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable

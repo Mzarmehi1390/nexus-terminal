@@ -93,6 +93,46 @@ async fn git_diff(cwd: String) -> Result<String, String> {
 }
 
 #[tauri::command]
+async fn git_review(
+    repo: String,
+    worktree: String,
+    branch: Option<String>,
+) -> Result<git::Review, String> {
+    git::review(&repo, &worktree, branch.as_deref())
+}
+
+#[tauri::command]
+async fn git_merge_selected(
+    repo: String,
+    worktree: String,
+    target: String,
+    files: Vec<String>,
+    message: String,
+    overwrite: Option<bool>,
+    stash: Option<bool>,
+) -> Result<git::MergeResult, String> {
+    git::merge_selected(
+        &repo,
+        &worktree,
+        &target,
+        &files,
+        &message,
+        overwrite.unwrap_or(false),
+        stash.unwrap_or(false),
+    )
+}
+
+#[tauri::command]
+async fn git_remove_worktree(
+    repo: String,
+    worktree: String,
+    branch: String,
+    delete: Option<bool>,
+) -> Result<String, String> {
+    git::remove_worktree(&repo, &worktree, &branch, delete.unwrap_or(false))
+}
+
+#[tauri::command]
 fn file_read(path: String) -> Result<files::FileContent, String> {
     files::read(&path)
 }
@@ -226,6 +266,9 @@ fn main() {
             project::planner_cleanup_file,
             git_changes,
             git_diff,
+            git_review,
+            git_merge_selected,
+            git_remove_worktree,
             file_read,
             file_write,
             files::editor_stat,

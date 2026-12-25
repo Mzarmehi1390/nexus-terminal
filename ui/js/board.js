@@ -2848,6 +2848,29 @@
         };
       });
     },
+    reviewTasks: () => {
+      const board = currentBoard();
+      if (!board) return [];
+      const out = [];
+      for (const task of board.tasks) {
+        if (!task.worktree) continue;
+        const rt = runtimes.get(task.id);
+        const live = !!(rt && rt.session && !rt.handled && !rt.session.exited);
+        out.push({
+          id: task.id,
+          title: task.title,
+          worktree: task.worktree,
+          branch: task.branch || ('nexus/' + (task.worktreeName || '')),
+          worktreeName: task.worktreeName || '',
+          active: live,
+          assigneeName: task.assignee ? task.assignee.name : '',
+          status: task.status,
+          lastRun: task.lastRun || null,
+          selected: task.id === selectedTaskId,
+        });
+      }
+      return out;
+    },
     recordRun: (taskId, report) => {
       const board = currentBoard();
       if (!board) return null;

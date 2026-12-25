@@ -54,6 +54,7 @@
   $('#go-project').addEventListener('click', () => N.view.setView('project'));
   $('#go-editor').addEventListener('click', () => N.view.setView('editor'));
   $('#go-run').addEventListener('click', () => N.view.setView('run'));
+  $('#go-review').addEventListener('click', () => N.view.setView('review'));
 
   // The sidebar: collapsible on a wide window, a drawer under 980px. The choice is remembered.
   const backdrop = $('#side-backdrop');
