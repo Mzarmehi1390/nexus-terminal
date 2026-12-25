@@ -22,8 +22,8 @@ function launch() {
   let view = 'project';
   let boardContext = {
     path: 'C:/repo',
-    isGit: true,
-    activeTaskId: '',
+    isGit: false,
+    activeTaskId: 'bts',
     tasks: [
       {
         id: 'bt1', title: 'Fix login', worktree: 'C:/worktrees/board1', active: true,
@@ -235,7 +235,7 @@ test('line feedback goes to the live session or board task and is recorded in th
   assert.equal(app.boardSent[0].taskId, 'bt1');
 
   app.setBoardContext({
-    path: 'C:/repo', isGit: true, activeTaskId: '',
+    path: 'C:/repo', isGit: false, activeTaskId: '',
     tasks: [{ id: 'bt1', title: 'Fix login', worktree: 'C:/worktrees/board1', active: false, sessionId: '', assigneeName: 'Board Claude' }],
   });
   const stale = app.N.changes.all()[0];
