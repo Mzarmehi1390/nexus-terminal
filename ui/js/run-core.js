@@ -201,6 +201,15 @@
         continue;
       }
 
+      // TypeScript pretty form: "src/app.ts:9:3 - error TS2304: message".
+      m = trimmed.match(/^(.+?):(\d+):(\d+)\s+-\s+(.+)$/);
+      if (m && looksLikeSourceFile(m[1]) && !hasForeignScheme(m[1])) {
+        const sev = splitSeverity(m[4]);
+        add(makeError(m[1], m[2], m[3], sev.severity, sev.message, cwd));
+        pendingHeader = null;
+        continue;
+      }
+
       // Python traceback frame: File "path", line 12, in function.
       m = trimmed.match(/^File\s+"([^"]+)",\s+line\s+(\d+)(?:,\s+in\s+.+)?$/);
       if (m) {
