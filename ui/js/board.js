@@ -87,6 +87,18 @@
     return { maxParallel, capacity };
   }
 
+  function normalizeTaskRun(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    if (N.runCore && typeof N.runCore.normalizeRunReport === 'function') {
+      try {
+        return N.runCore.normalizeRunReport(raw);
+      } catch (err) {
+        return null;
+      }
+    }
+    return null;
+  }
+
   function normalizeTask(raw, seenIds) {
     if (!raw || typeof raw !== 'object') return null;
     let id = text(raw.id, 40);
@@ -128,6 +140,7 @@
         ? raw.relatedFiles.filter((file) => typeof file === 'string' && file.trim())
           .map((file) => file.trim().slice(0, 260)).slice(0, 80)
         : [],
+      lastRun: normalizeTaskRun(raw.lastRun),
       createdAt: whole(raw.createdAt, now) || now,
       updatedAt: whole(raw.updatedAt, now) || now,
     };
@@ -321,6 +334,7 @@
       runCount: task.runCount,
       deps: Array.isArray(task.deps) ? task.deps : [],
       relatedFiles: Array.isArray(task.relatedFiles) ? task.relatedFiles : [],
+      lastRun: task.lastRun || null,
       createdAt: task.createdAt,
       updatedAt: task.updatedAt,
     };
@@ -348,7 +362,10 @@
       // If the quota is full, keep every board and task but drop bulky previews.
       try {
         for (const board of Object.values(out)) {
-          for (const task of board.tasks) task.output = '';
+          for (const task of board.tasks) {
+            task.output = '';
+            if (task.lastRun) task.lastRun.output = '';
+          }
         }
         localStorage.setItem(BOARDS_KEY, JSON.stringify({ version: 1, boards: out }));
         warning.textContent = 'Storage full. Tasks saved without output previews.';
@@ -771,6 +788,8 @@
 
     const changes = h('div', 'task-changes');
     changes.hidden = true;
+    const runReport = h('div', 'task-run-report');
+    runReport.hidden = true;
 
     const wait = h('div', 'task-wait');
     wait.append(icon('alert'), h('span', '', 'Agent needs input before it can continue.'));
@@ -804,7 +823,7 @@
     });
     actions.append(runBtn, readyBtn, stopBtn, closeBtn);
 
-    root.append(top, title, desc, acceptance, meta, changes, wait, error, outputWrap, replyWrap, actions);
+    root.append(top, title, desc, acceptance, meta, changes, runReport, wait, error, outputWrap, replyWrap, actions);
 
     const choose = () => selectTask(task);
     root.addEventListener('click', (e) => {
@@ -848,7 +867,7 @@
 
     return {
       root, statusEl, priorityEl, editBtn, title, desc, acceptance, accText,
-      owner, location, updated, deps, files, changes, wait, error, output, replyWrap, replyInput,
+      owner, location, updated, deps, files, changes, runReport, wait, error, output, replyWrap, replyInput,
       replySend, runBtn, readyBtn, stopBtn, closeBtn,
     };
   }
@@ -889,6 +908,42 @@
     }
     if (files.length > 8) list.appendChild(h('span', 'muted', '+' + (files.length - 8) + ' more'));
     container.appendChild(list);
+  }
+
+  function paintTaskRun(task, container) {
+    if (!container) return;
+    const report = task.lastRun || null;
+    const sig = report
+      ? [report.id, report.kind, report.status, report.exitCode, report.endedAt, report.errors.length].join('|')
+      : '';
+    if (container.dataset && container.dataset.runSig === sig) return;
+    if (container.dataset) container.dataset.runSig = sig;
+    container.replaceChildren();
+    container.hidden = !report;
+    if (!report) return;
+    const core = N.runCore;
+    const kindLabel = core ? core.runKindLabel(report.kind) : report.kind;
+    const statusLabel = core ? core.runStatusLabel(report.status) : report.status;
+    const head = h('div', 'task-run-head');
+    head.append(
+      h('span', 'task-label', 'Last run'),
+      h('span', 'task-run-kind', kindLabel),
+      h('span', 'status-pill task-run-status status-' + report.status, statusLabel),
+    );
+    const details = [report.command || ''];
+    if (report.errors && report.errors.length) {
+      details.push(report.errors.length + (report.errors.length === 1 ? ' error' : ' errors'));
+    }
+    if (report.exitCode != null && report.status !== 'passed') details.push('exit ' + report.exitCode);
+    const meta = h('span', 'muted task-run-meta', details.filter(Boolean).join(' · '));
+    meta.title = report.command || '';
+    const open = h('button', 'small task-run-open', 'Open report');
+    open.type = 'button';
+    open.addEventListener('click', (event) => {
+      event.stopPropagation();
+      if (N.runs && typeof N.runs.openReport === 'function') N.runs.openReport(task.id);
+    });
+    container.append(head, meta, open);
   }
 
   function patchCard(task) {
@@ -939,6 +994,7 @@
     refs.files.hidden = !related.length;
     refs.files.title = related.join('\n');
     paintTaskChanges(task, refs.changes);
+    paintTaskRun(task, refs.runReport);
 
     refs.wait.hidden = task.status !== 'waiting_input';
     refs.readyBtn.hidden = !live || !rt.paused;
@@ -2774,6 +2830,39 @@
       for (const task of board.tasks) {
         if (cards.has(task.id)) patchCard(task);
       }
+    },
+    runTasks: () => {
+      const board = currentBoard();
+      if (!board) return [];
+      return board.tasks.map((task) => {
+        const rt = runtimes.get(task.id);
+        const live = !!(rt && rt.session && !rt.handled && !rt.session.exited);
+        return {
+          id: task.id,
+          title: task.title,
+          status: task.status,
+          worktree: task.worktree || '',
+          active: live,
+          assigneeName: task.assignee ? task.assignee.name : '',
+          selected: task.id === selectedTaskId,
+        };
+      });
+    },
+    recordRun: (taskId, report) => {
+      const board = currentBoard();
+      if (!board) return null;
+      const task = board.tasks.find((item) => item.id === taskId);
+      if (!task) return null;
+      task.lastRun = normalizeTaskRun(report);
+      task.updatedAt = Date.now();
+      saveBoards();
+      if (cards.has(task.id)) patchCard(task);
+      return task.lastRun;
+    },
+    lastRunFor: (taskId) => {
+      const board = currentBoard();
+      const task = board ? board.tasks.find((item) => item.id === taskId) : null;
+      return task && task.lastRun ? task.lastRun : null;
     },
     sendTaskFeedback: async (taskId, message) => {
       const board = currentBoard();

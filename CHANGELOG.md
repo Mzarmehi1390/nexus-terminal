@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased — run and debug integration
+
+- Added a Rust command runner that starts project run/build/test commands in a
+  chosen working folder, streams output as events, reports the exit code and
+  stops the whole process tree on request.
+- Added a Run & Debug view that detects commands from `package.json` and Cargo
+  projects, lets the user review and edit the commands, pick the project,
+  worktree or another folder, and link each run report to a project task card.
+- Run output is parsed into errors across compiler, TypeScript, GCC/Go, linter,
+  Python traceback and Node stack formats; each error opens its file and line in
+  the editor and can be sent to the running task agent or a live Agent Room
+  session for fixing.
+- Local service addresses printed by dev servers are detected, opened in the
+  built-in browser and can be reopened from the report.
+- Added Node.js debugging for JavaScript projects: start with the detected Node
+  executable, set and remove breakpoints, continue, step over/into/out, view
+  call frames and inspect local variables and nested objects over the Node
+  inspector protocol.
+- Added tests for error parsing, service detection, command detection, run
+  reports, error prompts, saved commands, task-linked runs and the debugger
+  protocol flow.
+
 ## Unreleased — live agent changes in the editor
 
 - Added a backend file watcher for the project folder and every agent worktree

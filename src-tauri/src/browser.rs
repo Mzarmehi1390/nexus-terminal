@@ -127,6 +127,21 @@ pub async fn toggle(app: AppHandle) -> Result<String, String> {
     Ok("open".into())
 }
 
+/// Opens a local or web address in the built-in browser, creating its window
+/// when it is not open yet.
+pub fn open_url(app: &AppHandle, raw: &str) -> Result<(), String> {
+    let url = validate_url(raw)?;
+    let is_open = {
+        let state = app.state::<BrowserState>();
+        let guard = state.inner.lock().unwrap();
+        guard.is_some()
+    };
+    if !is_open {
+        create(app)?;
+    }
+    action(app, "navigate", Some(url))
+}
+
 fn create(app: &AppHandle) -> Result<(), String> {
     let window = Window::builder(app, "browser")
         .title("Nexus Browser")

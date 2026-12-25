@@ -15,7 +15,7 @@ const editorSrc = readFileSync(path.join(ui, 'js/editor.js'), 'utf8');
 test('interface scripts parse as valid JavaScript', () => {
   const files = [
     'core.js', 'sessions.js', 'agents.js', 'collab-core.js', 'collab.js',
-    'changes-core.js', 'changes.js', 'room.js',
+    'changes-core.js', 'changes.js', 'run-core.js', 'runs.js', 'room.js', 'runner.js',
     'editor-core.js', 'lsp.js', 'editor.js', 'view.js', 'app.js', 'keys.js', 'board.js', 'plan.js',
   ];
   for (const name of files) {
@@ -41,6 +41,7 @@ test('every local script and stylesheet referenced by index.html exists', () => 
   assert.ok(existsSync(path.join(ui, 'js/editor-core.js')));
   assert.ok(existsSync(path.join(ui, 'editor.css')));
   assert.ok(existsSync(path.join(ui, 'room.css')));
+  assert.ok(existsSync(path.join(ui, 'runner.css')));
 });
 
 test('index.html has unique IDs and every editor ID selector exists', () => {
@@ -51,7 +52,7 @@ test('index.html has unique IDs and every editor ID selector exists', () => {
     assert.ok(!ids.has(match[1]), 'duplicate id: ' + match[1]);
     ids.add(match[1]);
   }
-  for (const file of ['editor.js', 'view.js', 'room.js', 'collab.js', 'changes.js', 'app.js']) {
+  for (const file of ['editor.js', 'view.js', 'room.js', 'collab.js', 'changes.js', 'runner.js', 'app.js']) {
     const source = readFileSync(path.join(ui, 'js', file), 'utf8');
     const selRe = /\$\('#([A-Za-z0-9_-]+)'\)/g;
     while ((match = selRe.exec(source))) {
@@ -92,6 +93,26 @@ test('index.html has unique IDs and every editor ID selector exists', () => {
   assert.ok(ids.has('edit-change-error'));
   assert.ok(ids.has('edit-change-close'));
   assert.ok(ids.has('edit-changes-close'));
+  assert.ok(ids.has('runner'));
+  assert.ok(ids.has('seg-run'));
+  assert.ok(ids.has('go-run'));
+  assert.ok(ids.has('run-task'));
+  assert.ok(ids.has('run-cwd'));
+  assert.ok(ids.has('run-cmd-run'));
+  assert.ok(ids.has('run-cmd-build'));
+  assert.ok(ids.has('run-cmd-test'));
+  assert.ok(ids.has('run-start-run'));
+  assert.ok(ids.has('run-debug-start'));
+  assert.ok(ids.has('run-bp-file'));
+  assert.ok(ids.has('run-bp-line'));
+  assert.ok(ids.has('run-bp-add'));
+  assert.ok(ids.has('run-debug-variables'));
+  assert.ok(ids.has('runner-report'));
+  assert.ok(ids.has('runner-errors'));
+  assert.ok(ids.has('runner-output'));
+  assert.ok(ids.has('runner-open-service'));
+  assert.ok(ids.has('runner-error-target'));
+  assert.ok(ids.has('runner-error-send'));
 });
 
 test('icons used by the editor and markup exist in core.js', () => {
@@ -109,7 +130,7 @@ test('icons used by the editor and markup exist in core.js', () => {
   while ((match = attrRe.exec(html))) {
     assert.ok(iconNames.has(match[1]), 'missing icon for markup: ' + match[1]);
   }
-  for (const file of ['editor.js', 'view.js']) {
+  for (const file of ['editor.js', 'view.js', 'runner.js']) {
     const source = readFileSync(path.join(ui, 'js', file), 'utf8');
     const callRe = /\bicon\('([^']+)'\)/g;
     while ((match = callRe.exec(source))) {

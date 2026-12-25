@@ -165,3 +165,26 @@ body[data-view="project"] :is(#composer, #toggle-composer) { display: none; }
 .task-change-chip.origin-manual { border-color: var(--warn); }
 .task-change-chip.origin-unknown { border-style: dashed; }
 .task-change-file { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+
+/* Run report attached to a task card */
+.task-run-report {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 6px 8px;
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.task-run-report[hidden] { display: none !important; }
+.task-run-head { display: flex; align-items: center; gap: 6px; }
+.task-run-kind { font-size: 11.5px; color: var(--muted); }
+.task-run-meta { flex: 1; min-width: 0; font-family: var(--font-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.task-run-status.status-passed { color: var(--ok); background: var(--ok-soft); }
+.task-run-status.status-failed { color: var(--bad); background: var(--bad-soft); }
+.task-run-status.status-stopped { color: var(--warn); background: var(--warn-soft); }
+.task-run-status.status-running { color: var(--accent); background: var(--accent-soft); }
+#project .task-run-open { flex: none; }

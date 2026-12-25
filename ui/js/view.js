@@ -13,15 +13,18 @@
     room: $('#room'),
     project: $('#project'),
     editor: $('#editor'),
+    runner: $('#runner'),
     parked: $('#pane-store'),
     segTerm: $('#seg-term'),
     segRoom: $('#seg-room'),
     segProject: $('#seg-project'),
     segEditor: $('#seg-editor'),
+    segRun: $('#seg-run'),
     btnBack: $('#btn-back'),
     goRoom: $('#go-room'),
     goProject: $('#go-project'),
     goEditor: $('#go-editor'),
+    goRun: $('#go-run'),
   };
 
   // The last folder of a worktree path, shown next to the session name.
@@ -264,11 +267,13 @@
     const room = store.view === 'room';
     const project = store.view === 'project';
     const editor = store.view === 'editor';
+    const run = store.view === 'run';
 
     for (const s of sessions) els.parked.appendChild(s.pane);
     els.termHost.replaceChildren();
-    els.stage.hidden = editor;
+    els.stage.hidden = editor || run;
     els.editor.hidden = !editor;
+    els.runner.hidden = !run;
     els.termHost.hidden = !term;
     els.room.hidden = !room;
     els.project.hidden = !project;
@@ -277,11 +282,13 @@
     els.segRoom.classList.toggle('on', room);
     els.segProject.classList.toggle('on', project);
     els.segEditor.classList.toggle('on', editor);
+    els.segRun.classList.toggle('on', run);
     els.btnBack.hidden = !focused;
     document.body.dataset.view = store.view;
     if (els.goRoom) els.goRoom.classList.toggle('active', room);
     if (els.goProject) els.goProject.classList.toggle('active', project);
     if (els.goEditor) els.goEditor.classList.toggle('active', editor);
+    if (els.goRun) els.goRun.classList.toggle('active', run);
     for (const s of sessions) {
       if (s.tab) s.tab.classList.toggle('active', s === store.active);
     }
@@ -304,6 +311,8 @@
       N.board.show();
     } else if (editor && N.editor) {
       N.editor.show();
+    } else if (run && N.runner) {
+      N.runner.show();
     }
     N.agents.tick();
     if (N.composer) N.composer.sync();
@@ -330,6 +339,7 @@
   els.segRoom.addEventListener('click', () => setView('room'));
   els.segProject.addEventListener('click', () => setView('project'));
   els.segEditor.addEventListener('click', () => setView('editor'));
+  els.segRun.addEventListener('click', () => setView('run'));
 
   N.view = { addTab, render, setView, split };
 })();

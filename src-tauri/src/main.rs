@@ -8,6 +8,7 @@ mod hooks;
 mod lsp;
 mod profiles;
 mod project;
+mod runner;
 mod sessions;
 mod system;
 mod watch;
@@ -178,6 +179,11 @@ async fn browser_toggle(app: AppHandle) -> Result<String, String> {
 }
 
 #[tauri::command]
+fn browser_open_url(app: AppHandle, url: String) -> Result<(), String> {
+    browser::open_url(&app, &url)
+}
+
+#[tauri::command]
 fn browser_action(app: AppHandle, action: String, arg: Option<String>) -> Result<(), String> {
     browser::action(&app, &action, arg)
 }
@@ -203,6 +209,7 @@ fn main() {
         .manage(browser::BrowserState::default())
         .manage(lsp::LspManager::new())
         .manage(watch::Watcher::new())
+        .manage(runner::Runner::new())
         .invoke_handler(tauri::generate_handler![
             pty_create,
             pty_write,
@@ -253,6 +260,11 @@ fn main() {
             set_theme,
             notify,
             watch::watch_set,
+            runner::run_start,
+            runner::run_stop,
+            runner::node_detect,
+            runner::debug_port,
+            browser_open_url,
             browser_toggle,
             browser_action,
             browser_state
@@ -291,6 +303,9 @@ fn main() {
                 }
                 if let Some(lsp) = app.try_state::<lsp::LspManager>() {
                     lsp.shutdown_all();
+                }
+                if let Some(runner) = app.try_state::<runner::Runner>() {
+                    runner.stop_all();
                 }
             }
             _ => {}

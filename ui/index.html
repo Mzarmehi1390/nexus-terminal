@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="project.css">
   <link rel="stylesheet" href="editor.css">
   <link rel="stylesheet" href="room.css">
+  <link rel="stylesheet" href="runner.css">
 </head>
 <body data-side="open" data-view="term" data-composer="on">
   <div id="app">
@@ -45,6 +46,7 @@
         <div class="group-label">Views</div>
         <button class="side-btn" id="go-room" data-icon-before="users">Agent Room</button>
         <button class="side-btn" id="go-editor" data-icon-before="file-text">Editor</button>
+        <button class="side-btn" id="go-run" data-icon-before="play">Run &amp; debug</button>
         <button class="side-btn" id="toggle-browser" data-icon-before="globe">Browser</button>
       </div>
       <div class="side-foot">
@@ -64,6 +66,7 @@
           <button id="seg-room" type="button">Room</button>
           <button id="seg-project" type="button">Project</button>
           <button id="seg-editor" type="button">Editor</button>
+          <button id="seg-run" type="button">Run</button>
         </div>
         <button class="icon" id="toggle-rtl" data-icon="swap" title="Persian text shaping" aria-label="Toggle Persian text shaping" aria-pressed="true"></button>
         <button class="icon" id="toggle-composer" data-icon="keyboard" title="Toggle the input bar" aria-label="Toggle the input bar" aria-pressed="true"></button>
@@ -428,6 +431,116 @@
             <div id="edit-hover" class="ed-hover" hidden></div>
             <div id="edit-complete" class="ed-complete" role="listbox" hidden></div>
             <div id="edit-context" class="ed-context" role="menu" hidden></div>
+          </div>
+        </section>
+
+        <section id="runner" hidden aria-label="Run and debug">
+          <div id="runner-shell">
+            <header id="runner-head">
+              <div class="runner-title">Run &amp; Debug</div>
+              <span id="runner-root" class="runner-root muted" dir="ltr"></span>
+              <div class="spacer"></div>
+              <span id="runner-active-status" class="status-pill" hidden></span>
+              <button id="runner-stop" type="button" class="small run-stop" data-icon-before="square" hidden>Stop</button>
+            </header>
+            <div id="runner-body">
+              <aside id="runner-controls" aria-label="Commands and debugger">
+                <section class="run-card" aria-label="Project commands">
+                  <div class="run-card-head">
+                    <span class="ed-pane-title">Project commands</span>
+                    <span id="runner-detect-note" class="muted"></span>
+                  </div>
+                  <label class="run-field">Related task
+                    <select id="run-task"></select>
+                  </label>
+                  <label class="run-field">Working folder
+                    <div class="run-path-row">
+                      <input id="run-cwd" dir="ltr" spellcheck="false" list="run-cwd-list" placeholder="Project or worktree folder">
+                      <datalist id="run-cwd-list"></datalist>
+                      <button id="run-cwd-browse" type="button" class="small" data-icon-before="folder-open">Browse</button>
+                    </div>
+                  </label>
+                  <label class="run-field">Run
+                    <input id="run-cmd-run" dir="ltr" spellcheck="false" placeholder="e.g. npm run dev">
+                  </label>
+                  <label class="run-field">Build
+                    <input id="run-cmd-build" dir="ltr" spellcheck="false" placeholder="e.g. npm run build">
+                  </label>
+                  <label class="run-field">Test
+                    <input id="run-cmd-test" dir="ltr" spellcheck="false" placeholder="e.g. npm test">
+                  </label>
+                  <div class="run-actions">
+                    <button id="run-start-run" type="button" class="small primary" data-icon-before="play">Run</button>
+                    <button id="run-start-build" type="button" class="small" data-icon-before="play">Build</button>
+                    <button id="run-start-test" type="button" class="small" data-icon-before="play">Test</button>
+                  </div>
+                  <p id="run-error" class="error" role="alert"></p>
+                </section>
+
+                <section class="run-card" aria-label="Node.js debugger">
+                  <div class="run-card-head">
+                    <span class="ed-pane-title">Node.js debugger</span>
+                    <span id="run-node-state" class="muted"></span>
+                  </div>
+                  <label class="run-field">Entry script
+                    <input id="run-debug-entry" dir="ltr" spellcheck="false" placeholder="index.js">
+                  </label>
+                  <div class="run-actions">
+                    <button id="run-debug-start" type="button" class="small primary" data-icon-before="play">Debug</button>
+                    <button id="run-debug-resume" type="button" class="small" hidden>Continue</button>
+                    <button id="run-debug-over" type="button" class="small" hidden>Step over</button>
+                    <button id="run-debug-into" type="button" class="small" hidden>Step into</button>
+                    <button id="run-debug-out" type="button" class="small" hidden>Step out</button>
+                  </div>
+                  <div class="run-bp-add">
+                    <input id="run-bp-file" dir="ltr" spellcheck="false" placeholder="File to break on">
+                    <input id="run-bp-line" type="number" min="1" step="1" placeholder="Line">
+                    <button id="run-bp-add" type="button" class="small" data-icon-before="plus">Breakpoint</button>
+                  </div>
+                  <button id="run-bp-cursor" type="button" class="small" data-icon-before="file-text" title="Use the active editor file and cursor line">Use editor cursor</button>
+                  <div id="run-bp-list"></div>
+                  <p id="run-debug-status" class="muted" role="status"></p>
+                  <p id="run-debug-error" class="error" role="alert"></p>
+                  <div id="run-debug-location" class="muted" dir="auto"></div>
+                  <div id="run-debug-frames"></div>
+                  <div id="run-debug-variables"></div>
+                </section>
+              </aside>
+
+              <section id="runner-report" aria-label="Run report">
+                <header id="runner-report-head">
+                  <div id="runner-report-title" class="panel-title">Run report</div>
+                  <span id="runner-report-status" class="status-pill" hidden></span>
+                  <span id="runner-report-meta" class="muted"></span>
+                  <div class="spacer"></div>
+                  <button id="runner-open-service" type="button" class="small" data-icon-before="globe" hidden>Open local service</button>
+                </header>
+                <div id="runner-service" class="muted" hidden></div>
+                <div id="runner-errors-wrap">
+                  <div class="runner-section-head">
+                    <span class="task-label">Errors</span>
+                    <span id="runner-error-count" class="muted"></span>
+                  </div>
+                  <div id="runner-errors"></div>
+                  <div id="runner-error-feedback" hidden>
+                    <div id="runner-error-selected" class="muted"></div>
+                    <textarea id="runner-error-message" rows="2" dir="auto" spellcheck="false" placeholder="Optional note for the agent about this error"></textarea>
+                    <div class="run-actions">
+                      <select id="runner-error-target" aria-label="Agent for the selected error"></select>
+                      <button id="runner-error-send" type="button" class="small primary" data-icon-before="send">Send error to agent</button>
+                    </div>
+                    <p id="runner-error-send-note" class="muted" role="status"></p>
+                  </div>
+                </div>
+                <div id="runner-output-wrap">
+                  <div class="runner-section-head">
+                    <span class="task-label">Output</span>
+                    <span id="runner-output-meta" class="muted"></span>
+                  </div>
+                  <pre id="runner-output" dir="auto"></pre>
+                </div>
+              </section>
+            </div>
           </div>
         </section>
       </div>
@@ -871,6 +984,8 @@
   <script src="js/collab.js"></script>
   <script src="js/changes-core.js"></script>
   <script src="js/changes.js"></script>
+  <script src="js/run-core.js"></script>
+  <script src="js/runs.js"></script>
   <script src="js/keys.js"></script>
   <script src="js/view.js"></script>
   <script src="js/agents.js"></script>
@@ -889,6 +1004,7 @@
   <script src="js/composer.js"></script>
   <script src="js/plan.js"></script>
   <script src="js/board.js"></script>
+  <script src="js/runner.js"></script>
   <script src="js/settings.js"></script>
   <script src="js/persistence.js"></script>
   <script src="js/app.js"></script>

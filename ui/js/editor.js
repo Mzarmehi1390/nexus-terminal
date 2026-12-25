@@ -4642,10 +4642,45 @@
     if (state.changes.follow) followLatestChange(false);
   }
 
+  async function openAt(path, line, column, focus) {
+    if (!path) return null;
+    if (!state.initialized) initialize();
+    try {
+      return await openFile(path, {
+        pane: state.split ? state.activePane : 0,
+        focus: focus !== false,
+        goto: {
+          line: Math.max(1, Math.floor(Number(line) || 1)),
+          column: Math.max(0, Math.floor(Number(column) || 0)),
+        },
+      });
+    } catch (err) {
+      return null;
+    }
+  }
+
+  function location() {
+    if (!state.initialized) return null;
+    const tab = activeTab();
+    if (!tab || !tab.path) return null;
+    const pane = state.panes[tab.pane];
+    let line = 1;
+    if (pane && pane.active === tab) {
+      try {
+        line = pane.cm.getCursor().line + 1;
+      } catch (err) {
+        line = 1;
+      }
+    }
+    return { path: tab.path, rel: relativeToRoot(tab.path) || tab.name, line };
+  }
+
   N.editor = {
     show,
     fitActive: resizeCms,
     open: (path) => openFile(path, { pane: state.split ? state.activePane : 0, focus: true }),
+    openAt,
+    location,
     openChange,
     root: () => state.root,
   };

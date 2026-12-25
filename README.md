@@ -21,6 +21,8 @@ Rust backend (`src-tauri/src/`):
 - `hooks.rs`: Claude Code status hooks — one generated settings file and state
   file per session, with a background watcher that emits state changes
 - `git.rs`: worktrees for agents, their changes and the full patch
+- `runner.rs`: project run/build/test commands and Node debug launches with
+  streamed output, exit codes and process-tree stop
 - `watch.rs`: event-driven file change tracking for the project folder and
   agent worktrees — bounded text snapshots that emit before/after change
   batches
@@ -37,14 +39,16 @@ Rust backend (`src-tauri/src/`):
 
 Interface (`ui/`):
 
-- `index.html`, `styles.css`, `project.css`, `editor.css`: the main window
-  (sidebar, tabs, split panes, room, project workspace, editor, dialogs)
+- `index.html`, `styles.css`, `project.css`, `editor.css`, `room.css`,
+  `runner.css`: the main window (sidebar, tabs, split panes, room, project
+  workspace, editor, run view, dialogs)
 - `browser.html`, `browser.css`, `home.html`, `home.css`: the built-in browser's
   toolbar and home page
 - `js/`: the interface modules (core helpers and inline SVG icons, theme, RTL
   shaping, sessions, collaboration store and helpers, live change store and
-  helpers, panes, room, agents, composer, search, editor, browser, status, CLIs,
-  worktrees, SSH, diff, settings, shortcuts, persistence, app)
+  helpers, run store and helpers, panes, room, runner, agents, composer, search,
+  editor, browser, status, CLIs, worktrees, SSH, diff, settings, shortcuts,
+  persistence, app)
 - `vendor/`: xterm.js, addon-fit and addon-search, and CodeMirror 5 with its
   search, folding, bracket, comment, mode and syntax modules (MIT)
 
@@ -137,6 +141,19 @@ Interface (`ui/`):
   running agent or board task; edits saved from the editor, shared folders and
   roots without one clear live owner are marked manual or unknown instead of
   being attributed to the wrong agent.
+- **Run & Debug**: the Run view detects commands from `package.json` and Cargo
+  projects, keeps editable Run/Build/Test commands per project, and lets you
+  pick the project folder, a task worktree or another folder before running.
+  Commands stream their output and exit result into a report that can be linked
+  to a project task card; the card keeps the latest run status and opens its
+  report. Compiler, test runner, linter and runtime output is parsed into error
+  locations: each error can open its file and line in the editor or be sent to
+  the running task agent or a live Agent Room session for fixing. Local service
+  addresses printed by dev servers open in the built-in browser. For JavaScript
+  projects with Node.js installed, the debugger starts the entry script with
+  `--inspect-brk`, applies breakpoints added from a file and line or the editor
+  cursor, supports continue and step over/into/out, and shows call frames and
+  local variables that can be expanded to inspect nested objects.
 - **Language intelligence (LSP)**: Rust files use `rust-analyzer`; JavaScript and
   TypeScript files use `typescript-language-server` from the project's
   `node_modules` or the global npm folder. Servers start lazily only when a
