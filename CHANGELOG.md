@@ -1,6 +1,35 @@
 # Changelog
 
-## Unreleased — resources and capacity management
+## 2.0.0 — Rust rewrite release
+
+The 2.0.0 release brings the Rust rewrite and everything built on it: terminal
+sessions with Claude Code hooks and split panes, the Agent Room collaboration
+hub, the project workspace with AI planning and scheduling, the multi-file
+editor with live agent changes and language intelligence, Run & Debug with
+Node.js debugging, Git review and selective merge, mutex worktrees, the
+built-in browser, and per-project resource and capacity management with queued
+runs.
+
+Fixes in the 2.0.0 release cycle:
+
+- Stopping a selected command in the run queue targets that run, and selecting
+  a finished run no longer gets replaced by another task's report.
+- Breakpoints resolve against the active debug run folder while other commands
+  run at the same time; queued debug sessions report the right status hint.
+- The virtualized run output keeps the last line visible and scrolls correctly.
+- Hidden panels stop redrawing while keeping their state and pending input:
+  the board, live changes, tab/leaf status dots and polling loops slow down or
+  skip when the view or window is hidden.
+- The Resources & capacity bar hides when no project is active, and changing a
+  project's cap or low-resource mode reschedules every matching board.
+- Switch events from the changes pane no longer keep the editor marked dirty
+  after the hidden panel was refreshed.
+- The Review & merge view clears its selection when a worktree changes, and
+  worktree removal waits while a review is loading.
+- Session restore renders and saves whatever was created even if a later step
+  fails.
+
+## 2.0.0 — resources and capacity management
 
 - Added per-project resource measurement: a Rust command aggregates CPU,
   memory and process counts over the descendant process tree of each managed
@@ -25,7 +54,7 @@
   limits, project path matching, usage aggregation, output trimming and
   virtual windows, plus a run queue test and markup checks.
 
-## Unreleased — review and merge worktree results
+## 2.0.0 — review and merge worktree results
 
 - Added Git review and merge commands: a worktree's changes against the
   destination branch are listed with modified, new and deleted files, per-file
@@ -47,7 +76,7 @@
   stashing, conflict handling and confirmed cleanup, plus pure helper tests for
   diff rows, prompts, messages and risk overlaps.
 
-## Unreleased — run and debug integration
+## 2.0.0 — run and debug integration
 
 - Added a Rust command runner that starts project run/build/test commands in a
   chosen working folder, streams output as events, reports the exit code and
@@ -69,7 +98,7 @@
   reports, error prompts, saved commands, task-linked runs and the debugger
   protocol flow.
 
-## Unreleased — live agent changes in the editor
+## 2.0.0 — live agent changes in the editor
 
 - Added a backend file watcher for the project folder and every agent worktree
   that emits batched before/after change events with the file text, independent
@@ -88,7 +117,7 @@
   grouping, line feedback prompts, the change store, watcher snapshots and the
   new interface markup.
 
-## Unreleased — Agent Room collaboration hub
+## 2.0.0 — Agent Room collaboration hub
 
 - Agent cards now show role, responsibility scope, current task, last event and
   exact or estimated status next to the live terminal; roles, scopes and fallback
@@ -109,7 +138,7 @@
   inbox filters, handoffs, error detection, changed-file extraction and data
   normalization.
 
-## Unreleased — language intelligence (LSP)
+## 2.0.0 — language intelligence (LSP)
 
 - Added a local Language Server Protocol backend in Rust for `rust-analyzer`
   (Rust) and `typescript-language-server` (JavaScript/TypeScript) with stdio
@@ -129,7 +158,7 @@
   sanitization, completions, diagnostics, workspace edits and UTF-16 text edits,
   plus Rust tests for framing, URIs, workspace roots and language IDs.
 
-## Unreleased — multi-file project editor
+## 2.0.0 — multi-file project editor
 
 - Replaced the single-file editor panel with a full project editor view: lazy file
   tree with paged folders, quick open with a bounded project file index, tabs in
@@ -155,7 +184,7 @@
   limits, project search/replace and file metadata, plus Node tests for the editor
   helpers, task attachment, asset references and UI script syntax.
 
-## Unreleased — AI planning and scheduling
+## 2.0.0 — AI planning and scheduling
 
 - Added "Plan with AI": a selected installed planner runs in the project folder
   and writes a JSON draft. Draft editing covers subtasks, related files,
@@ -169,7 +198,7 @@
 - Added bounded project file listing and temporary plan-file commands in Rust,
   plus read-only planning sessions that do not take the shared writer lock.
 
-## Unreleased — project workspace
+## 2.0.0 — project workspace
 
 - Added a per-folder project workspace: board, resizable task/agents/terminal
   panels, installed-agent assignments, priorities, descriptions, acceptance

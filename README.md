@@ -5,7 +5,7 @@ application: the system side (terminals, agents, git, files, browser, status) is
 Rust, and the interface is a static web UI bundled into the executable — no
 Electron, no Node runtime, no `node_modules`.
 
-Version 2.0.0 — see [CHANGELOG.md](CHANGELOG.md) for what changed in the rewrite.
+Version 2.0.0 — see [CHANGELOG.md](CHANGELOG.md) for what changed in the release.
 
 ## Layout
 

@@ -844,7 +844,7 @@ fn start_session(
         .unwrap_or_else(|| root.clone());
     let params = json!({
         "processId": std::process::id(),
-        "clientInfo": { "name": "Nexus Terminal", "version": "2.0.0" },
+        "clientInfo": { "name": "Nexus Terminal", "version": env!("CARGO_PKG_VERSION") },
         "locale": "en",
         "rootPath": root,
         "rootUri": root_uri,

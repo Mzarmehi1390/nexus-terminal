@@ -30,7 +30,7 @@
     "targets": ["nsis"],
     "icon": ["icons/icon.png", "icons/icon.ico"],
     "shortDescription": "A terminal for AI coding agents",
-    "longDescription": "Nexus Terminal is a desktop terminal for AI coding agents such as Claude Code: real terminal sessions with split panes, an Agent Room, a built-in browser, an editor and system status.",
+    "longDescription": "Nexus Terminal is a desktop terminal for AI coding agents such as Claude Code: real terminal sessions with split panes, an Agent Room, a built-in browser, a project editor with language intelligence, run and debug, Git review and merge, and per-project resource management.",
     "windows": {
       "webviewInstallMode": {
         "type": "downloadBootstrapper"
