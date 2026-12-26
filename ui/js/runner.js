@@ -383,7 +383,15 @@
   }
 
   async function stopActive() {
-    await N.runs.stopRun();
+    const active = N.runs.active();
+    if (active && (active.status === 'running' || active.status === 'queued')) {
+      await N.runs.stopRun(active.id);
+      return;
+    }
+    const items = N.runs.activity ? N.runs.activity() : [];
+    const target = items.find((item) => item.status === 'running')
+      || items.find((item) => item.status === 'queued');
+    if (target) await N.runs.stopRun(target.id);
   }
 
   function openError(error) {
@@ -624,9 +632,13 @@
   function renderReport() {
     const report = activeReport();
     const active = N.runs.active();
-    const busy = !!(active && (active.status === 'running' || active.status === 'queued'));
-    els.stop.hidden = !busy;
-    els.stop.title = active && active.status === 'queued' ? 'Remove this queued command' : 'Stop the running command';
+    const activeBusy = !!(active && (active.status === 'running' || active.status === 'queued'));
+    const items = activeBusy || !N.runs.activity ? [] : N.runs.activity();
+    const stopTarget = activeBusy
+      ? active
+      : (items.find((item) => item.status === 'running') || items.find((item) => item.status === 'queued'));
+    els.stop.hidden = !stopTarget;
+    els.stop.title = stopTarget && stopTarget.status === 'queued' ? 'Remove this queued command' : 'Stop the running command';
     if (!report) {
       els.reportTitle.textContent = 'Run report';
       els.reportStatus.hidden = true;

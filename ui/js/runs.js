@@ -302,8 +302,8 @@
     return run;
   }
 
-  async function stopRun() {
-    const run = activeRun;
+  async function stopRun(id) {
+    const run = id ? runs.find((item) => item.id === id) : activeRun;
     if (!run) return false;
     if (run.status === 'queued') {
       run.status = 'stopped';

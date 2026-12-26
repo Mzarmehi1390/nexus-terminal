@@ -357,3 +357,23 @@ test('breakpoints resolve against the debug run folder while another command run
   app.N.runs.removeBreakpoint('C:/repo', 'src/app.js', 7);
   assert.equal(app.N.runs.breakpointsFor('C:/repo').length, 0);
 });
+
+test('stopping one of several running commands targets that run', async () => {
+  const app = launch();
+  const first = await app.N.runs.startRun('run', {
+    command: 'npm run dev', cwd: 'C:/repo', root: 'C:/repo',
+  });
+  const second = await app.N.runs.startRun('test', {
+    command: 'npm test', cwd: 'C:/repo', root: 'C:/repo',
+  });
+  assert.equal(first.status, 'running');
+  assert.equal(second.status, 'running');
+  assert.equal(await app.N.runs.stopRun(first.id), true);
+  assert.ok(app.invoked.some((item) => item.cmd === 'run_stop' && item.args.id === first.id));
+  assert.equal(app.N.runs.active().id, second.id);
+  app.listeners['run:exit']({ id: first.id, code: 1, stopped: true });
+  await settle();
+  assert.equal(first.status, 'stopped');
+  assert.equal(second.status, 'running');
+  app.listeners['run:exit']({ id: second.id, code: 0, stopped: false });
+});
