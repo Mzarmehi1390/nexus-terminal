@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.0.1 — terminal mouse support
+
+- Terminals now forward binary mouse reports as raw bytes to the running
+  program, so TUI buttons, menus and checkboxes can be clicked with the mouse
+  even when an application uses the legacy X10 mouse encoding. SGR mouse
+  reports keep using the normal data channel; both reach the PTY unchanged.
+- Added the raw-byte terminal write command needed so bytes above 127 are not
+  re-encoded as UTF-8.
+
 ## 2.0.0 — Rust rewrite release
 
 The 2.0.0 release brings the Rust rewrite and everything built on it: terminal

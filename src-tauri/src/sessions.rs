@@ -216,6 +216,12 @@ impl SessionManager {
     }
 
     pub fn write(&self, id: &str, data: &str) -> Result<(), String> {
+        self.write_bytes(id, data.as_bytes())
+    }
+
+    /// Writes raw bytes to the terminal input. Mouse reports in the legacy X10
+    /// encoding use bytes above 127, which must reach the PTY unchanged.
+    pub fn write_bytes(&self, id: &str, data: &[u8]) -> Result<(), String> {
         let session = self
             .sessions
             .lock()
@@ -225,7 +231,7 @@ impl SessionManager {
             .ok_or_else(|| "Session is not running".to_string())?;
         let mut writer = session.writer.lock().unwrap();
         writer
-            .write_all(data.as_bytes())
+            .write_all(data)
             .and_then(|_| writer.flush())
             .map_err(|e| e.to_string())
     }

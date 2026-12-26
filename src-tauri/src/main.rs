@@ -43,6 +43,15 @@ fn pty_write(
 }
 
 #[tauri::command]
+fn pty_write_bytes(
+    sessions: State<'_, sessions::SessionManager>,
+    id: String,
+    data: Vec<u8>,
+) -> Result<(), String> {
+    sessions.write_bytes(&id, &data)
+}
+
+#[tauri::command]
 fn pty_resize(
     sessions: State<'_, sessions::SessionManager>,
     id: String,
@@ -253,6 +262,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             pty_create,
             pty_write,
+            pty_write_bytes,
             pty_resize,
             pty_kill,
             clis_detect,

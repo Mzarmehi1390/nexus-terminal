@@ -140,6 +140,14 @@
     term.open(pane);
     term.attachCustomKeyEventHandler((e) => N.keys.terminalKey(s, e));
     term.onData((d) => invoke('pty_write', { id: s.id, data: d }).catch(() => {}));
+    // Mouse reports in the legacy X10 encoding arrive as raw bytes (onBinary),
+    // while SGR reports use onData. Both must reach the running program so TUI
+    // buttons and menus can be clicked.
+    term.onBinary((d) => {
+      const bytes = new Array(d.length);
+      for (let i = 0; i < d.length; i += 1) bytes[i] = d.charCodeAt(i) & 0xff;
+      invoke('pty_write_bytes', { id: s.id, data: bytes }).catch(() => {});
+    });
     s.resizeObserver = new ResizeObserver(() => fit(s));
     s.resizeObserver.observe(pane);
 
