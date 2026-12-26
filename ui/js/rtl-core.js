@@ -485,6 +485,8 @@
       charset0: 'ascii',
       charset1: 'ascii',
       shiftOut: false,
+      insertMode: false,
+      newlineMode: false,
       dirty: new Set(),
       main: null,
       alt: false,
@@ -533,6 +535,8 @@
     screen.charset0 = 'ascii';
     screen.charset1 = 'ascii';
     screen.shiftOut = false;
+    screen.insertMode = false;
+    screen.newlineMode = false;
     screen.dirty.clear();
     screen.main = null;
     screen.alt = false;
@@ -629,7 +633,7 @@
     }
   }
 
-  function writeChar(screen, cp, ch) {
+  function writeChar(screen, cp, ch, styleOverride) {
     const w = charWidth(cp);
     if (w === 0) {
       appendZeroWidth(screen, ch);
@@ -637,6 +641,7 @@
     }
     const text = screen.pendingMarks ? screen.pendingMarks + ch : ch;
     screen.pendingMarks = '';
+    const style = styleOverride === undefined ? screen.style : styleOverride;
     if (screen.pendingWrap) {
       screen.pendingWrap = false;
       screen.col = 0;
@@ -652,13 +657,18 @@
     }
     const rowArr = screen.lines[screen.row];
     const c = Math.max(0, Math.min(screen.col, screen.cols - 1));
-    if (rowArr[c]) clearCellAt(rowArr, c);
-    if (w === 2 && c + 1 < screen.cols && rowArr[c + 1]) clearCellAt(rowArr, c + 1);
-    if (w === 2 && c + 1 < screen.cols) {
-      rowArr[c] = { ch: text, style: screen.style, width: 2 };
-      rowArr[c + 1] = { ch: '', style: screen.style, cont: true };
+    if (screen.insertMode) {
+      for (let k = screen.cols - 1; k >= c + w; k--) rowArr[k] = rowArr[k - w];
+      for (let k = c; k < c + w && k < screen.cols; k++) rowArr[k] = null;
     } else {
-      rowArr[c] = { ch: text, style: screen.style };
+      if (rowArr[c]) clearCellAt(rowArr, c);
+      if (w === 2 && c + 1 < screen.cols && rowArr[c + 1]) clearCellAt(rowArr, c + 1);
+    }
+    if (w === 2 && c + 1 < screen.cols) {
+      rowArr[c] = { ch: text, style, width: 2 };
+      rowArr[c + 1] = { ch: '', style, cont: true };
+    } else {
+      rowArr[c] = { ch: text, style };
     }
     markDirty(screen, rowArr);
     const next = c + (w === 2 && c + 1 < screen.cols ? 2 : 1);
@@ -889,8 +899,7 @@
     };
     screen.alt = true;
     screen.lines = blankLines(screen.rows, screen.cols);
-    screen.row = 0;
-    screen.col = 0;
+    // xterm's alternate buffer starts at the normal cursor position.
     screen.pendingWrap = false;
     screen.scrollTop = 0;
     screen.scrollBottom = screen.rows - 1;
@@ -950,6 +959,15 @@
     }
     if (info.privatePrefix) return;
 
+    if (f === 'h' || f === 'l') {
+      const on = f === 'h';
+      for (const mode of p) {
+        if (mode === 4) screen.insertMode = on;
+        else if (mode === 20) screen.newlineMode = on;
+      }
+      return;
+    }
+
     const n0 = p.length && p[0] > 0 ? p[0] : 1;
     switch (f) {
       case 'H':
@@ -977,6 +995,29 @@
       case 'D':
         setCursor(screen, screen.row, screen.col - n0);
         break;
+      case 'a':
+        setCursor(screen, screen.row, screen.col + n0);
+        break;
+      case 'e':
+        setCursor(screen, screen.row + n0, screen.col);
+        break;
+      case '`':
+        setCursor(screen, screen.row, (p[0] > 0 ? p[0] : 1) - 1);
+        break;
+      case 'Z':
+        setCursor(screen, screen.row, screen.col - n0 * 8);
+        break;
+      case 'b': {
+        const rowArr = screen.lines[screen.row];
+        let cprev = (screen.pendingWrap ? screen.col : screen.col - 1);
+        while (cprev >= 0 && rowArr[cprev] && rowArr[cprev].cont) cprev--;
+        const prev = cprev >= 0 ? rowArr[cprev] : null;
+        if (prev && prev.ch) {
+          const cp = prev.ch.codePointAt(0);
+          for (let k = 0; k < n0; k++) writeChar(screen, cp, prev.ch, prev.style);
+        }
+        break;
+      }
       case 'E':
         setCursor(screen, screen.row + n0, 0);
         break;
@@ -1065,6 +1106,7 @@
         continue;
       }
       if (ch === '\n') {
+        if (screen.newlineMode) screen.col = 0;
         lineFeed(screen);
         i++;
         continue;
