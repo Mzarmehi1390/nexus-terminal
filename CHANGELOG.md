@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.0.3 — live Persian typing
+
+- Persian and Arabic text is now shaped and laid out live as it is typed.
+  Each terminal session keeps a logical model of its screen, and every output
+  chunk updates the rows that contain RTL text: letters join and words reorder
+  as each character arrives, including one-character echoes from the shell and
+  cell-by-cell redraws from full-screen TUI programs. Backspace re-joins the
+  remaining letters.
+- Shaping keeps one terminal cell per letter, so prompts, borders, cursor
+  positions and mixed English text stay aligned; copied text and search still
+  map between visual and logical Persian.
+- Turning the Persian toggle back on reshapes the RTL text already on screen.
+
 ## 2.0.2 — mouse clicks in TUI apps and clean uninstall
 
 - Bundled the Windows Terminal console host (`conpty.dll` and

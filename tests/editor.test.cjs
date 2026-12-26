@@ -16,7 +16,7 @@ test('interface scripts parse as valid JavaScript', () => {
   const files = [
     'core.js', 'resource-core.js', 'resources.js', 'sessions.js', 'agents.js', 'collab-core.js', 'collab.js',
     'changes-core.js', 'changes.js', 'run-core.js', 'runs.js', 'review-core.js',
-    'room.js', 'runner.js', 'reviewer.js',
+    'room.js', 'runner.js', 'reviewer.js', 'rtl-core.js', 'rtl.js',
     'editor-core.js', 'lsp.js', 'editor.js', 'view.js', 'app.js', 'keys.js', 'board.js', 'plan.js',
   ];
   for (const name of files) {

@@ -5,7 +5,7 @@ application: the system side (terminals, agents, git, files, browser, status) is
 Rust, and the interface is a static web UI bundled into the executable — no
 Electron, no Node runtime, no `node_modules`.
 
-Version 2.0.2 — see [CHANGELOG.md](CHANGELOG.md) for what changed in the release.
+Version 2.0.3 — see [CHANGELOG.md](CHANGELOG.md) for what changed in the release.
 
 ## Layout
 
@@ -50,11 +50,12 @@ Interface (`ui/`):
   settings, dialogs)
 - `browser.html`, `browser.css`, `home.html`, `home.css`: the built-in browser's
   toolbar and home page
-- `js/`: the interface modules (core helpers and inline SVG icons, resource
-  helpers and store, theme, RTL shaping, sessions, collaboration store and
-  helpers, live change store and helpers, run store and helpers, review helpers,
-  panes, room, runner, reviewer, agents, composer, search, editor, browser,
-  status, CLIs, worktrees, SSH, diff, settings, shortcuts, persistence, app)
+- `js/`: the interface modules (core helpers and inline SVG icons, Persian
+  shaping and terminal screen overlay, resource helpers and store, theme,
+  sessions, collaboration store and helpers, live change store and helpers, run
+  store and helpers, review helpers, panes, room, runner, reviewer, agents,
+  composer, search, editor, browser, status, CLIs, worktrees, SSH, diff,
+  settings, shortcuts, persistence, app)
 - `vendor/`: xterm.js, addon-fit and addon-search, and CodeMirror 5 with its
   search, folding, bracket, comment, mode and syntax modules (MIT)
 
@@ -200,9 +201,12 @@ Interface (`ui/`):
 - **SSH**: saved connections started through the Windows OpenSSH client.
   Credentials stay in ssh-agent or the key file.
 - **Persian and right-to-left text**: output is shaped and ordered before it
-  reaches the terminal; the ⇆ button in the top bar (and a checkbox in Settings)
-  turns it off for full-screen programs that draw their own frames. Copied text
-  is converted back to logical order and search shapes its query to match.
+  reaches the terminal, and the current row is laid out again as characters
+  arrive — typing Persian letter by letter joins and orders the word live,
+  without toggling the feature. The ⇆ button in the top bar (and a checkbox in
+  Settings) turns it off for full-screen programs that draw their own frames;
+  turning it on reshapes the Persian text already on screen. Copied text is
+  converted back to logical order and search shapes its query to match.
 - **Themes**: System, Dark and Light, with tuned terminal palettes per theme.
   The window is undecorated and draws its own controls in the top bar.
 - **System status**: host, CPU, memory and uptime.
@@ -312,9 +316,8 @@ both the portable executable and the installer as artifacts of the run.
 - Session restore starts fresh shells, not the old running processes.
 - Copying text out of a terminal converts shaped Persian back to base letters
   and reverses lines that were laid out right to left; in a mixed line that
-  starts left to right, only the Persian runs are reversed back. Inside a
-  full-screen TUI a Persian word split across a redraw may still come out out of
-  order — the toggle exists for that case.
+  starts left to right, only the Persian runs are reversed back. Persian typed
+  in a normal shell or a full-screen TUI is joined and ordered live as you type.
 - Some sites refuse to load in the built-in browser; use a normal browser for
   those.
 - Uninstalling the app deletes its cache and local data from
