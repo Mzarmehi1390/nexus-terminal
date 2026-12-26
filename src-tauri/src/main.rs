@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod browser;
+mod conpty;
 mod detect;
 mod files;
 mod git;
@@ -243,6 +244,7 @@ fn browser_state(app: AppHandle) -> Result<serde_json::Value, String> {
 }
 
 fn main() {
+    conpty::install();
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             if let Some(window) = app.get_webview_window("main") {

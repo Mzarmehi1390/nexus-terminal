@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.0.2 — mouse clicks in TUI apps and clean uninstall
+
+- Bundled the Windows Terminal console host (`conpty.dll` and
+  `OpenConsole.exe` from Microsoft Terminal, MIT) and load it for new terminal
+  sessions. The in-box Windows 10 ConPTY drops the mouse-tracking sequences
+  (`?1000h`, `?1006h`) that TUI programs write, so they never enabled mouse
+  reporting in the terminal. Buttons, menus and other mouse interactions in TUI
+  apps now work; SGR and X10 mouse reports both reach the program unchanged.
+- Uninstalling now always removes the app's cache and local data
+  (`%LOCALAPPDATA%\app.nexus.terminal`, `%APPDATA%\app.nexus.terminal`) and
+  the temporary Claude Code hook files, even when the uninstaller's "Delete app
+  data" checkbox was left unchecked. Updates keep the data.
+
 ## 2.0.1 — terminal mouse support
 
 - Terminals now forward binary mouse reports as raw bytes to the running

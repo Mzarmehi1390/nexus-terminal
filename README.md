@@ -5,13 +5,16 @@ application: the system side (terminals, agents, git, files, browser, status) is
 Rust, and the interface is a static web UI bundled into the executable — no
 Electron, no Node runtime, no `node_modules`.
 
-Version 2.0.1 — see [CHANGELOG.md](CHANGELOG.md) for what changed in the release.
+Version 2.0.2 — see [CHANGELOG.md](CHANGELOG.md) for what changed in the release.
 
 ## Layout
 
 Rust backend (`src-tauri/src/`):
 
 - `main.rs`: app start, window controls, theme events, the command list
+- `conpty.rs`: unpacks the bundled Windows Terminal ConPTY host (`conpty.dll`
+  and `OpenConsole.exe`, MIT) into the app's local data folder and loads it, so
+  mouse-tracking modes reach TUI applications even on Windows 10
 - `sessions.rs`: terminal processes (portable-pty / ConPTY), streaming UTF-8
   output, killing the whole process tree on close
 - `profiles.rs`: the program each session starts, UTF-8 consoles, argument and
@@ -314,3 +317,8 @@ both the portable executable and the installer as artifacts of the run.
   order — the toggle exists for that case.
 - Some sites refuse to load in the built-in browser; use a normal browser for
   those.
+- Uninstalling the app deletes its cache and local data from
+  `%LOCALAPPDATA%\app.nexus.terminal` and `%APPDATA%\app.nexus.terminal`, along
+  with the temporary Claude hook files. To clear the cache while the app stays
+  installed, close it and delete `%LOCALAPPDATA%\app.nexus.terminal`; saved
+  layouts, settings and project boards are removed with it.
