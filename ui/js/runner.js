@@ -84,6 +84,7 @@
     out: { reportId: '', text: '', lines: [], rowHeight: 18 },
     outStickBottom: true,
     outDrawing: false,
+    focusRunId: '',
   };
 
   function errText(err) {
@@ -101,6 +102,7 @@
   function activeReport() {
     const active = N.runs.active();
     if (active && (active.status === 'running' || active.status === 'queued')) return active;
+    if (active && state.focusRunId && active.id === state.focusRunId) return active;
     if (state.taskId) {
       const taskReport = N.runs.reportForTask(state.taskId);
       if (taskReport) return taskReport;
@@ -319,6 +321,7 @@
 
   async function start(kind) {
     setRunError('');
+    state.focusRunId = '';
     const command = kind === 'run' ? els.cmdRun.value.trim()
       : kind === 'build' ? els.cmdBuild.value.trim() : els.cmdTest.value.trim();
     if (!command) {
@@ -345,6 +348,7 @@
   async function startDebug() {
     setRunError('');
     setDebugError('');
+    state.focusRunId = '';
     if (!state.root) {
       setRunError('Open a project folder in the Project workspace or Editor first.');
       return;
@@ -522,6 +526,7 @@
       row.append(top, h('span', 'run-list-meta muted', metaText));
       row.addEventListener('click', () => {
         if (!N.runs.selectRun || !N.runs.selectRun(item.id)) return;
+        state.focusRunId = item.id;
         state.selectedError = -1;
         state.outputSig = '';
         state.reportSig = '';
@@ -553,6 +558,21 @@
     drawOutputWindow(stick);
   }
 
+  function outputPadding(el) {
+    let top = 8;
+    let bottom = 8;
+    try {
+      if (typeof getComputedStyle === 'function') {
+        const style = getComputedStyle(el);
+        top = parseFloat(style.paddingTop) || 0;
+        bottom = parseFloat(style.paddingBottom) || 0;
+      }
+    } catch (err) {
+      // Fall back to the stylesheet's 8px vertical padding.
+    }
+    return { top, vertical: top + bottom };
+  }
+
   function drawOutputWindow(stick) {
     if (!els.output) return;
     if (!RC || typeof RC.virtualWindow !== 'function') {
@@ -568,10 +588,13 @@
     }
     const rowHeight = data.rowHeight || 18;
     const total = count * rowHeight;
-    const viewport = els.output.clientHeight || 260;
+    const client = els.output.clientHeight || 260;
+    const pad = outputPadding(els.output);
+    const viewport = Math.max(1, client - pad.vertical);
     const previous = els.output.scrollTop;
-    const target = stick ? Math.max(0, total - viewport) : previous;
-    const win = RC.virtualWindow(count, target, rowHeight, viewport, 12);
+    const maxScroll = Math.max(0, total + pad.vertical - client);
+    const target = stick ? maxScroll : Math.min(previous, maxScroll);
+    const win = RC.virtualWindow(count, Math.max(0, target - pad.top), rowHeight, viewport, 12);
     const track = h('div', 'run-out-track');
     track.style.height = total + 'px';
     track.style.position = 'relative';
@@ -584,7 +607,7 @@
     state.outDrawing = true;
     try {
       els.output.replaceChildren(track);
-      els.output.scrollTop = Math.max(0, Math.min(target, Math.max(0, total - viewport)));
+      els.output.scrollTop = target;
     } finally {
       state.outDrawing = false;
     }
@@ -747,7 +770,9 @@
     els.debugStart.disabled = !state.nodePath || debugActive;
     els.debugStart.title = !state.nodePath
       ? 'Node.js was not found'
-      : (debugActive ? 'Stop the running debug session first' : 'Start debugging with Node.js');
+      : (debugActive
+        ? (debugRunning ? 'Stop the running debug session first' : 'Remove the queued debug session first')
+        : 'Start debugging with Node.js');
     const paused = dbg.status === 'paused' && dbg.paused;
     els.debugResume.hidden = !paused;
     els.debugOver.hidden = !paused;
@@ -835,6 +860,7 @@
   }
 
   function showTaskReport(taskId) {
+    state.focusRunId = '';
     state.taskId = taskId || '';
     refreshTasks();
     if (els.task) els.task.value = state.taskId;
@@ -851,6 +877,7 @@
   els.cwd.addEventListener('input', () => { state.cwd = els.cwd.value.trim(); persistConfig(); });
   els.debugEntry.addEventListener('input', () => persistConfig());
   els.task.addEventListener('change', () => {
+    state.focusRunId = '';
     state.taskId = els.task.value;
     const worktree = selectedTaskWorktree();
     if (worktree) {

@@ -310,6 +310,14 @@
     return activeKey ? boards[activeKey] || null : null;
   }
 
+  function pageHidden() {
+    return typeof document !== 'undefined' && !!document.hidden;
+  }
+
+  function boardVisible(board) {
+    return !!board && currentBoard() === board && N.store.view === 'project' && !pageHidden();
+  }
+
   function selectedTask() {
     const board = currentBoard();
     if (!board || !selectedTaskId) return null;
@@ -1261,6 +1269,7 @@
     if (!board) {
       cards.clear();
       els.list.replaceChildren();
+      if (N.resources && typeof N.resources.renderVisible === 'function') N.resources.renderVisible();
       return;
     }
     ensureSelection(board);
@@ -1317,7 +1326,7 @@
     outputTimers.set(task.id, setTimeout(() => {
       outputTimers.delete(task.id);
       if (rt.handled || currentBoard() !== board) return;
-      if (N.store.view !== 'project' || document.hidden) return;
+      if (!boardVisible(board)) return;
       if (cards.has(task.id)) patchCard(task);
       if (selectedTaskId === task.id) paintTerminalHeader();
     }, 120));
@@ -1341,7 +1350,7 @@
     rt.paused = true;
     rt.task.status = 'waiting_input';
     saveBoards();
-    if (currentBoard()?.key === rt.boardKey) patchCard(rt.task);
+    if (currentBoard()?.key === rt.boardKey && N.store.view === 'project' && !pageHidden()) patchCard(rt.task);
     while (!rt.handled && !session.exited && !rt.resume) await sleep(150);
     if (rt.handled || session.exited) return false;
     rt.paused = false;
@@ -1464,7 +1473,7 @@
       saveBoards();
       if (currentBoard() === board) {
         if (filter !== 'all') needsListRebuild = true;
-        show();
+        if (!pageHidden() && N.store.view === 'project') show();
       }
     }
   }
@@ -1525,7 +1534,7 @@
     task.lastActivity = Date.now();
     task.updatedAt = Date.now();
     saveBoards();
-    const visible = currentBoard() === board;
+    const visible = boardVisible(board);
     if (visible) {
       if (filter !== 'all' || cascaded) {
         needsListRebuild = true;
@@ -1556,7 +1565,7 @@
     task.status = 'queued';
     pendingRuns.set(task.id, { boardKey: board.key, cli, run, retries });
     saveBoards();
-    if (currentBoard() === board) {
+    if (boardVisible(board)) {
       if (cards.has(task.id)) patchCard(task);
       paintCounts();
       renderAgents();
@@ -1588,7 +1597,7 @@
     task.updatedAt = Date.now();
     task.error = '';
     saveBoards();
-    if (currentBoard() === board) {
+    if (boardVisible(board)) {
       if (cards.has(task.id)) patchCard(task);
       paintCounts();
       renderAgents();
@@ -1614,7 +1623,7 @@
         task.updatedAt = Date.now();
         saveBoards();
         if (N.changes && typeof N.changes.refreshRoots === 'function') N.changes.refreshRoots().catch(() => {});
-        if (currentBoard() === board) {
+        if (boardVisible(board)) {
           if (cards.has(task.id)) patchCard(task);
           paintTerminalHeader();
         }
@@ -1705,7 +1714,7 @@
       finishTask(board, task, rt, -1);
       return;
     }
-    if (currentBoard() === board && selectedTaskId === task.id) showActiveTerminal();
+    if (boardVisible(board) && selectedTaskId === task.id) showActiveTerminal();
 
     const ready = await waitReady(rt, session);
     if (!ready || rt.handled || task._run !== run || task.status !== 'running' || session.exited) {
@@ -1740,7 +1749,7 @@
     task.lastActivity = Date.now();
     task.updatedAt = Date.now();
     saveBoards();
-    if (currentBoard() === board) {
+    if (boardVisible(board)) {
       if (cards.has(task.id)) patchCard(task);
       if (selectedTaskId === task.id) paintTerminalHeader();
     }
@@ -1773,7 +1782,7 @@
     if (!cli) {
       task.error = (task.assignee.name || task.assignee.command) + ' is not installed right now. Choose another assignee.';
       task.updatedAt = Date.now();
-      if (currentBoard() === board && cards.has(task.id)) patchCard(task);
+      if (boardVisible(board) && cards.has(task.id)) patchCard(task);
       saveBoards();
       return;
     }
@@ -1844,7 +1853,7 @@
     task.lastActivity = Date.now();
     task.updatedAt = Date.now();
     saveBoards();
-    if (currentBoard() === board) {
+    if (boardVisible(board)) {
       if (filter !== 'all') needsListRebuild = true;
       show();
     }
@@ -1886,7 +1895,7 @@
     task.updatedAt = Date.now();
     const released = releaseBlocked(board);
     saveBoards();
-    if (currentBoard() === board) {
+    if (boardVisible(board)) {
       if (filter !== 'all' || released) {
         needsListRebuild = true;
         show();
@@ -1919,16 +1928,16 @@
         changed = true;
       }
     }
-    const visible = N.store.view === 'project';
+    const board = currentBoard();
+    const visible = boardVisible(board);
     if (changed) {
       saveBoards();
-      if (currentBoard() && visible) {
+      if (visible) {
         paintCounts();
         renderAgents();
         paintTerminalHeader();
       }
     }
-    const board = currentBoard();
     if (board && visible) {
       if (filter !== 'all' && board.tasks.some(t => FILTERS[filter](t) !== cards.has(t.id))) rebuildList();
       for (const rt of runtimes.values()) {
@@ -2841,7 +2850,7 @@
     },
     refreshChanges: () => {
       const board = currentBoard();
-      if (!board) return;
+      if (!board || !boardVisible(board)) return;
       for (const task of board.tasks) {
         if (cards.has(task.id)) patchCard(task);
       }
@@ -2894,7 +2903,7 @@
       task.lastRun = normalizeTaskRun(report);
       task.updatedAt = Date.now();
       saveBoards();
-      if (cards.has(task.id)) patchCard(task);
+      if (boardVisible(board) && cards.has(task.id)) patchCard(task);
       return task.lastRun;
     },
     lastRunFor: (taskId) => {
@@ -2928,17 +2937,16 @@
       board.limits = normalizeLimits({ maxParallel: wanted, capacity: limits.capacity });
       board.updatedAt = Date.now();
       saveBoards();
-      if (currentBoard() === board) scheduleBoard(board);
+      scheduleBoard(board);
       return true;
     },
     resourcesChanged: (projectPath) => {
-      const board = currentBoard();
-      if (!board) return;
-      if (projectPath && normalizeKey(board.path) !== normalizeKey(projectPath)) {
-        const inside = normalizeKey(board.path).startsWith(normalizeKey(projectPath) + '/');
-        if (!inside) return;
-      }
-      scheduleBoard(board);
+      const target = projectPath ? normalizeKey(projectPath) : '';
+      const candidates = target
+        ? Object.values(boards).filter((item) =>
+          normalizeKey(item.path) === target || normalizeKey(item.path).startsWith(target + '/'))
+        : [currentBoard()].filter(Boolean);
+      for (const board of candidates) scheduleBoard(board);
     },
     sendTaskFeedback: async (taskId, message) => {
       const board = currentBoard();
@@ -2961,7 +2969,7 @@
       task.lastActivity = Date.now();
       task.updatedAt = Date.now();
       saveBoards();
-      if (currentBoard() === board) {
+      if (boardVisible(board)) {
         if (cards.has(task.id)) patchCard(task);
         paintCounts();
         paintTerminalHeader();

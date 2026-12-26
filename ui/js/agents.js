@@ -39,6 +39,7 @@
   // Runs every second (and after state-changing actions): refreshes each agent's
   // state and the labels that show it.
   function tick() {
+    const hidden = typeof document !== 'undefined' && !!document.hidden;
     for (const s of N.sessions.all()) {
       const st = state(s);
       if (st !== s.prev) {
@@ -53,8 +54,12 @@
           }
         }
       }
-      if (s.tabDot) s.tabDot.className = 'dot ' + st;
-      if (s.leafDot && s.leafDot.isConnected) s.leafDot.className = 'dot ' + st;
+      if (!hidden) {
+        if (s.tabDot && s.tabDot.className !== 'dot ' + st) s.tabDot.className = 'dot ' + st;
+        if (s.leafDot && s.leafDot.isConnected && s.leafDot.className !== 'dot ' + st) {
+          s.leafDot.className = 'dot ' + st;
+        }
+      }
     }
     if (N.room) N.room.update();
     if (N.board) N.board.tick();

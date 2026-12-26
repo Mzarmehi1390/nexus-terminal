@@ -336,3 +336,24 @@ test('commands queue at the project capacity without interrupting running work',
   assert.equal(starts[2].args.id, third.id);
   app.listeners['run:exit']({ id: third.id, code: 0, stopped: false });
 });
+
+test('breakpoints resolve against the debug run folder while another command runs', async () => {
+  const app = launch();
+  const debug = await app.N.runs.startRun('debug', {
+    command: 'node --inspect-brk=127.0.0.1:9229 index.js',
+    cwd: 'C:/trees/dbg',
+    root: 'C:/repo',
+  });
+  const other = await app.N.runs.startRun('build', {
+    command: 'npm run build', cwd: 'C:/repo', root: 'C:/repo',
+  });
+  assert.equal(debug.status, 'running');
+  assert.equal(other.status, 'running');
+  assert.equal(app.N.runs.active().id, other.id);
+  app.N.runs.addBreakpoint('C:/repo', 'src/app.js', 7);
+  const resolved = app.N.runs.breakpointsFor('C:/repo');
+  assert.equal(resolved.length, 1);
+  assert.match(resolved[0].fullPath, /trees\/dbg\/src\/app\.js$/);
+  app.N.runs.removeBreakpoint('C:/repo', 'src/app.js', 7);
+  assert.equal(app.N.runs.breakpointsFor('C:/repo').length, 0);
+});

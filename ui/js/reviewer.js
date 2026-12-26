@@ -186,6 +186,7 @@
     const token = ++state.token;
     if (!target) {
       state.review = null;
+      state.selected = new Set();
       state.repo = '';
       state.loading = false;
       renderAll();
@@ -194,6 +195,7 @@
     const repo = projectRoot();
     if (!repo) {
       state.review = null;
+      state.selected = new Set();
       setError('Open a project folder in the Project workspace or Editor first.');
       state.loading = false;
       renderAll();
@@ -236,12 +238,15 @@
     const hasTargets = populateTargets();
     if (!hasTargets) {
       state.review = null;
+      state.selected = new Set();
       state.repo = '';
       setError('');
       renderAll();
       return;
     }
     if (state.targetKey !== previousKey) {
+      state.review = null;
+      state.selected = new Set();
       state.previewPath = '';
       state.result = null;
       setError('');
@@ -600,7 +605,7 @@
   function openRemoveDialog() {
     const target = currentTarget();
     const review = state.review;
-    if (!target || !review) return;
+    if (!target || !review || state.loading) return;
     state.removeInfo = { target, review };
     els.removeText.textContent = 'Remove the worktree ' + review.worktree + ' on branch ' + review.branch + '?';
     els.removeBranchLabel.textContent = 'Also delete branch ' + review.branch;
@@ -649,6 +654,8 @@
   els.refresh.addEventListener('click', () => { refreshAll(true).catch(() => {}); });
   els.target.addEventListener('change', () => {
     state.targetKey = els.target.value;
+    state.review = null;
+    state.selected = new Set();
     state.previewPath = '';
     state.result = null;
     setError('');

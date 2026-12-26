@@ -80,6 +80,7 @@
     if (!good.length) return;
 
     busy = true;
+    let created = 0;
     try {
       const ids = [];
       for (const item of good) {
@@ -87,6 +88,7 @@
         // Quiet: no render per session, the whole layout is rendered once at the end.
         const s = await N.sessions.create(item.profile, savedName, { quiet: true });
         if (!s) continue;
+        created += 1;
         // Auto-named sessions are renumbered; user-chosen names stay untouched.
         if (savedName && item.auto === false) {
           s.autoName = false;
@@ -124,9 +126,11 @@
       N.sessions.renumber();
     } finally {
       busy = false;
+      if (created > 0) {
+        N.view.render();
+        save();
+      }
     }
-    N.view.render();
-    save();
   }
 
   window.addEventListener('beforeunload', save);

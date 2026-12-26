@@ -43,6 +43,7 @@
   let timer = 0;
 
   function delay() {
+    if (document.hidden) return 10000;
     try {
       if (N.resources && typeof N.resources.anyLowPower === 'function' && N.resources.anyLowPower()) return 5000;
     } catch (err) {

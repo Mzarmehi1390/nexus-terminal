@@ -69,6 +69,7 @@
   }
 
   function nextDelay() {
+    if (document.hidden) return 10000;
     try {
       if (N.resources && typeof N.resources.anyLowPower === 'function' && N.resources.anyLowPower()) return 10000;
     } catch (err) {

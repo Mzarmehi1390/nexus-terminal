@@ -4414,7 +4414,7 @@
     if (state.changes.paneOpen) {
       renderChangesList();
     } else {
-      state.changes.dirty = true;
+      state.changes.dirty = false;
     }
     followLatestChange(false);
   }
@@ -4649,7 +4649,7 @@
     checkDiskChanges();
     activateLspForTab(activeTab());
     if (state.lsp.problemsOpen) updateProblemsUi();
-    if (state.changes.dirty && state.changes.paneOpen) onChangesUpdated();
+    if (state.changes.dirty) onChangesUpdated();
     if (state.changes.follow) followLatestChange(false);
   }
 

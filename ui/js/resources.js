@@ -207,10 +207,18 @@
     try {
       const proj = N.board && typeof N.board.activeProject === 'function' ? N.board.activeProject() : null;
       if (proj && proj.path) root = proj.path;
-      else if (N.editor && typeof N.editor.root === 'function') root = N.editor.root() || '';
-      else if (N.runs && typeof N.runs.projectRoot === 'function') root = N.runs.projectRoot() || '';
     } catch (err) {
       root = '';
+    }
+    if (!root) {
+      const inProjectView = typeof document !== 'undefined' && document.body && document.body.dataset.view === 'project';
+      if (inProjectView) return null;
+      try {
+        if (N.editor && typeof N.editor.root === 'function') root = N.editor.root() || '';
+        if (!root && N.runs && typeof N.runs.projectRoot === 'function') root = N.runs.projectRoot() || '';
+      } catch (err) {
+        root = '';
+      }
     }
     if (!root) return null;
     const key = normalizeKey(root);

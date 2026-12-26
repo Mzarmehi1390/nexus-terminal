@@ -716,10 +716,23 @@
     };
   }
 
+  function activeDebugRun() {
+    if (!debug.runId) return null;
+    return runs.find((run) => run.id === debug.runId && run.kind === 'debug') || null;
+  }
+
+  function breakpointCwd(root) {
+    const run = activeDebugRun();
+    if (run && run.cwd) return run.cwd;
+    const cfg = getConfig(root);
+    return cfg.cwd || root;
+  }
+
   function breakpointsFor(root) {
     const cfg = getConfig(root);
+    const cwd = breakpointCwd(root);
     return cfg.breakpoints.map((bp) => {
-      const fullPath = Core.resolvePath(bp.file, activeRun && activeRun.kind === 'debug' ? activeRun.cwd : (cfg.cwd || root));
+      const fullPath = Core.resolvePath(bp.file, cwd);
       const key = Core.pathKey(fullPath) + ':' + bp.line;
       const active = debug.bpList.find((item) => item.key === key);
       return { file: bp.file, fullPath, line: bp.line, key, applied: !!(active && active.applied) };
@@ -730,9 +743,10 @@
     const next = saveConfig(root, {
       breakpoints: getConfig(root).breakpoints.concat([{ file, line }]),
     });
-    if (debug.status !== 'idle' && debug.status !== 'stopped' && activeRun && activeRun.kind === 'debug'
+    const dbgRun = activeDebugRun();
+    if (debug.status !== 'idle' && debug.status !== 'stopped' && dbgRun && dbgRun.status === 'running'
       && configKey(root) === configKey(debug.root)) {
-      const resolved = Core.normalizeBreakpoints([{ file, line }], activeRun.cwd)[0];
+      const resolved = Core.normalizeBreakpoints([{ file, line }], dbgRun.cwd)[0];
       if (resolved) {
         const bp = {
           file: resolved.file,
@@ -752,10 +766,11 @@
 
   function removeBreakpoint(root, file, line) {
     const current = getConfig(root).breakpoints;
-    const full = Core.resolvePath(file, activeRun && activeRun.kind === 'debug' ? activeRun.cwd : (getConfig(root).cwd || root));
+    const cwd = breakpointCwd(root);
+    const full = Core.resolvePath(file, cwd);
     const key = Core.pathKey(full) + ':' + wholeLine(line);
     const kept = current.filter((bp) => {
-      const resolved = Core.resolvePath(bp.file, activeRun && activeRun.kind === 'debug' ? activeRun.cwd : (getConfig(root).cwd || root));
+      const resolved = Core.resolvePath(bp.file, cwd);
       return Core.pathKey(resolved) + ':' + bp.line !== key;
     });
     saveConfig(root, { breakpoints: kept });

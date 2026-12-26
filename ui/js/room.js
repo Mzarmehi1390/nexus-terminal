@@ -265,7 +265,6 @@
       const diff = s.diff ? ` · ${s.diff}` : '';
       c.foot.textContent = `${s.sent} sent · ${s.lastOutput ? 'output ' + ago(s.lastOutput) : 'no output yet'}${diff}`;
     }
-    if (!inRoom) return;
 
     const parts = [];
     if (count.input) parts.push(['stat-input', `${count.input} need input`]);
