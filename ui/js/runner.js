@@ -9,6 +9,7 @@
   const N = window.Nexus;
   const { $, h, icon, iconButton, ago } = N.util;
   const Core = N.runCore;
+  const RC = N.resourceCore;
   const invoke = N.bridge.invoke;
 
   const els = {
@@ -60,6 +61,8 @@
     errorNote: $('#runner-error-send-note'),
     output: $('#runner-output'),
     outputMeta: $('#runner-output-meta'),
+    runList: $('#run-list'),
+    queueCount: $('#run-queue-count'),
   };
 
   const state = {
@@ -78,6 +81,9 @@
     breakpointsSig: '',
     tasksSig: '',
     detectedNote: '',
+    out: { reportId: '', text: '', lines: [], rowHeight: 18 },
+    outStickBottom: true,
+    outDrawing: false,
   };
 
   function errText(err) {
@@ -94,7 +100,7 @@
 
   function activeReport() {
     const active = N.runs.active();
-    if (active && active.status === 'running') return active;
+    if (active && (active.status === 'running' || active.status === 'queued')) return active;
     if (state.taskId) {
       const taskReport = N.runs.reportForTask(state.taskId);
       if (taskReport) return taskReport;
@@ -454,9 +460,12 @@
     if (state.selectedError >= errors.length) state.selectedError = -1;
     els.errorCount.textContent = errors.length ? errors.length + (errors.length === 1 ? ' error' : ' errors') : '';
     if (!errors.length) {
-      els.errors.appendChild(h('p', 'run-empty muted', report && report.status === 'running'
-        ? 'Errors appear here when the command finishes.'
-        : 'No errors were found in the output.'));
+      const hint = report && report.status === 'queued'
+        ? 'Waiting for a free run slot. Errors appear here when the command finishes.'
+        : (report && report.status === 'running'
+          ? 'Errors appear here when the command finishes.'
+          : 'No errors were found in the output.');
+      els.errors.appendChild(h('p', 'run-empty muted', hint));
       els.errorFeedback.hidden = true;
       return;
     }
@@ -485,11 +494,116 @@
     renderErrorFeedback(report);
   }
 
+  function renderRunList() {
+    if (!els.runList) return;
+    const items = N.runs.activity ? N.runs.activity() : [];
+    const running = items.filter((item) => item.status === 'running').length;
+    const queued = items.filter((item) => item.status === 'queued').length;
+    if (els.queueCount) els.queueCount.textContent = items.length ? running + ' running · ' + queued + ' queued' : '';
+    els.runList.replaceChildren();
+    if (!items.length) {
+      els.runList.appendChild(h('p', 'run-empty muted', 'No commands run yet.'));
+      return;
+    }
+    const current = activeReport();
+    for (const item of items.slice(0, 20)) {
+      const row = h('button', 'run-list-row' + (current && current.id === item.id ? ' active' : ''));
+      row.type = 'button';
+      row.title = item.command;
+      const top = h('span', 'run-list-top');
+      top.append(
+        h('span', 'status-pill run-status run-' + item.status, Core.runStatusLabel(item.status)),
+        h('span', 'run-list-kind', Core.runKindLabel(item.kind)),
+        h('span', 'run-list-cmd', item.command),
+      );
+      const metaText = item.status === 'queued'
+        ? ('Waiting for capacity' + (item.taskTitle ? ' · ' + item.taskTitle : ''))
+        : (item.taskTitle ? 'Task: ' + item.taskTitle : ago(item.createdAt || Date.now()));
+      row.append(top, h('span', 'run-list-meta muted', metaText));
+      row.addEventListener('click', () => {
+        if (!N.runs.selectRun || !N.runs.selectRun(item.id)) return;
+        state.selectedError = -1;
+        state.outputSig = '';
+        state.reportSig = '';
+        state.out.reportId = '';
+        renderAll();
+      });
+      els.runList.appendChild(row);
+    }
+  }
+
+  function renderOutput(report, output, busy) {
+    const lines = RC && typeof RC.outputLines === 'function'
+      ? RC.outputLines(output)
+      : (output ? output.split(/\r?\n/) : []);
+    const same = state.out.reportId === (report && report.id) && state.out.text === output;
+    els.outputMeta.textContent = lines.length
+      ? lines.length + (lines.length === 1 ? ' line' : ' lines')
+        + (RC && typeof RC.formatBytes === 'function' ? ' · ' + RC.formatBytes(output.length) : '')
+      : '';
+    if (same) return;
+    const stick = state.out.reportId !== (report && report.id) || state.outStickBottom || !!busy;
+    state.out = {
+      reportId: report && report.id ? report.id : '',
+      text: output,
+      lines,
+      rowHeight: 18,
+    };
+    state.outStickBottom = stick;
+    drawOutputWindow(stick);
+  }
+
+  function drawOutputWindow(stick) {
+    if (!els.output) return;
+    if (!RC || typeof RC.virtualWindow !== 'function') {
+      els.output.textContent = state.out.text || '';
+      return;
+    }
+    const data = state.out;
+    const count = data.lines.length;
+    if (!count) {
+      if (data.reportId) els.output.replaceChildren(h('div', 'run-empty muted', 'No output yet.'));
+      else els.output.replaceChildren();
+      return;
+    }
+    const rowHeight = data.rowHeight || 18;
+    const total = count * rowHeight;
+    const viewport = els.output.clientHeight || 260;
+    const previous = els.output.scrollTop;
+    const target = stick ? Math.max(0, total - viewport) : previous;
+    const win = RC.virtualWindow(count, target, rowHeight, viewport, 12);
+    const track = h('div', 'run-out-track');
+    track.style.height = total + 'px';
+    track.style.position = 'relative';
+    for (let i = win.start; i < win.end; i += 1) {
+      const line = h('div', 'run-out-line', data.lines[i] === '' ? ' ' : data.lines[i]);
+      line.style.top = (i * rowHeight) + 'px';
+      line.style.height = rowHeight + 'px';
+      track.appendChild(line);
+    }
+    state.outDrawing = true;
+    try {
+      els.output.replaceChildren(track);
+      els.output.scrollTop = Math.max(0, Math.min(target, Math.max(0, total - viewport)));
+    } finally {
+      state.outDrawing = false;
+    }
+  }
+
+  function onOutputScroll() {
+    if (state.outDrawing) return;
+    const el = els.output;
+    if (!el || !state.out.lines.length) return;
+    state.outStickBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
+    drawOutputWindow(false);
+  }
+
   function renderReport() {
     const report = activeReport();
     const active = N.runs.active();
-    const running = !!(active && active.status === 'running');
-    els.stop.hidden = !running;
+    const busy = !!(active && (active.status === 'running' || active.status === 'queued'));
+    els.stop.hidden = !busy;
+    els.stop.title = active && active.status === 'queued' ? 'Remove this queued command' : 'Stop the running command';
     if (!report) {
       els.reportTitle.textContent = 'Run report';
       els.reportStatus.hidden = true;
@@ -499,7 +613,8 @@
       els.errors.replaceChildren(h('p', 'run-empty muted', 'Run a command to see its output and result here.'));
       els.errorCount.textContent = '';
       els.errorFeedback.hidden = true;
-      els.output.textContent = '';
+      state.out = { reportId: '', text: '', lines: [], rowHeight: 18 };
+      els.output.replaceChildren();
       els.outputMeta.textContent = '';
       state.reportSig = '';
       state.outputSig = '';
@@ -540,15 +655,7 @@
       renderErrors(report);
     }
     const output = report.output || '';
-    const outSig = report.id + '|' + output.length;
-    if (state.outputSig !== outSig) {
-      state.outputSig = outSig;
-      els.output.textContent = output;
-      els.outputMeta.textContent = output
-        ? (output.split(/\r?\n/).length + ' lines')
-        : '';
-      if (running || !els.output.scrollTop) els.output.scrollTop = els.output.scrollHeight;
-    }
+    renderOutput(report, output, report.status === 'running' || report.status === 'queued');
   }
 
   function formatDuration(ms) {
@@ -629,16 +736,18 @@
 
   function renderDebug() {
     const dbg = N.runs.debug.state();
-    const active = N.runs.active();
-    const running = !!(active && active.status === 'running');
-    const debugRunning = !!(active && active.kind === 'debug' && running);
+    const activity = N.runs.activity ? N.runs.activity() : [];
+    const debugRunning = activity.some((item) => item.kind === 'debug' && item.status === 'running');
+    const debugActive = activity.some((item) => item.kind === 'debug' && (item.status === 'running' || item.status === 'queued'));
     const statusText = debugRunning
       ? (dbg.status === 'paused' ? 'Paused' : dbg.status === 'starting' ? 'Starting…' : dbg.status === 'connecting' ? 'Connecting…' : 'Running')
       : (dbg.status === 'stopped' ? 'Stopped' : 'Not debugging');
     els.debugStatus.textContent = statusText + (dbg.paused && dbg.pauseReason ? ' · ' + dbg.pauseReason : '');
     els.debugError.textContent = dbg.error || '';
-    els.debugStart.disabled = running || !state.nodePath;
-    els.debugStart.title = !state.nodePath ? 'Node.js was not found' : (running ? 'Stop the running command first' : 'Start debugging with Node.js');
+    els.debugStart.disabled = !state.nodePath || debugActive;
+    els.debugStart.title = !state.nodePath
+      ? 'Node.js was not found'
+      : (debugActive ? 'Stop the running debug session first' : 'Start debugging with Node.js');
     const paused = dbg.status === 'paused' && dbg.paused;
     els.debugResume.hidden = !paused;
     els.debugOver.hidden = !paused;
@@ -685,6 +794,7 @@
   }
 
   function renderAll() {
+    renderRunList();
     renderReport();
     renderDebug();
   }
@@ -784,6 +894,12 @@
   });
 
   els.errorSend.addEventListener('click', () => { sendSelectedError(); });
+  els.output.addEventListener('scroll', onOutputScroll);
+  if (typeof window.addEventListener === 'function') {
+    window.addEventListener('resize', () => {
+      if (document.body.dataset.view === 'run') drawOutputWindow(false);
+    });
+  }
 
   N.runs.subscribe(() => {
     if (document.body.dataset.view === 'run') {
@@ -791,6 +907,12 @@
       renderAll();
     }
   });
+
+  if (N.resources && typeof N.resources.subscribe === 'function') {
+    N.resources.subscribe(() => {
+      if (document.body.dataset.view === 'run') renderAll();
+    });
+  }
 
   N.runner = { show, showTaskReport, focusReport: showTaskReport };
 })();

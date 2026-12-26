@@ -39,14 +39,39 @@
     );
   }
 
+  let polling = false;
+  let timer = 0;
+
+  function delay() {
+    try {
+      if (N.resources && typeof N.resources.anyLowPower === 'function' && N.resources.anyLowPower()) return 5000;
+    } catch (err) {
+      // Fall back to the normal interval.
+    }
+    return 2000;
+  }
+
   async function poll() {
+    if (polling || document.hidden) return;
+    polling = true;
     try {
       render(await N.bridge.invoke('sys_status'));
     } catch {
       // Keep the last reading.
+    } finally {
+      polling = false;
     }
   }
 
-  poll();
-  setInterval(poll, 2000);
+  function loop() {
+    poll().finally(() => {
+      clearTimeout(timer);
+      timer = setTimeout(loop, delay());
+    });
+  }
+
+  loop();
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) poll().catch(() => {});
+  });
 })();

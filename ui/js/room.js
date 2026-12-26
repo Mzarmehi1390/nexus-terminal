@@ -228,8 +228,10 @@
   }
 
   // Runs every second with agent states: counts, card labels and composer targets.
+  // Hidden room skips DOM work; state and pending input stay in the stores.
   function update() {
     const inRoom = document.body.dataset.view === 'room';
+    if (!inRoom) return;
     const count = { working: 0, input: 0, idle: 0, exited: 0 };
     for (const s of store.sessions) {
       if (count[s.prev] !== undefined) count[s.prev] += 1;

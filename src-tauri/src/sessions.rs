@@ -284,6 +284,16 @@ impl SessionManager {
     pub fn count(&self) -> usize {
         self.sessions.lock().unwrap().len()
     }
+
+    /// Live session root processes, for per-project resource measurement.
+    pub fn pids(&self) -> Vec<(String, u32)> {
+        self.sessions
+            .lock()
+            .unwrap()
+            .iter()
+            .filter_map(|(id, session)| session.pid.map(|pid| (id.clone(), pid)))
+            .collect()
+    }
 }
 
 /// Ends the whole process tree of a session. On Windows the PTY child is usually

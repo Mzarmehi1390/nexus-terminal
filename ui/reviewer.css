@@ -277,6 +277,8 @@ body[data-view="review"] #composer { display: none; }
   background: transparent;
   color: var(--text);
   text-align: left;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 52px;
 }
 
 .rev-file:hover { background: var(--hover); }

@@ -294,3 +294,45 @@ test('Node debugging applies breakpoints, pauses with variables and steps', asyn
   assert.equal(app.N.runs.debug.state().status, 'stopped');
   assert.equal(socket.closed, true);
 });
+
+test('commands queue at the project capacity without interrupting running work', async () => {
+  const app = launch();
+  let cap = 2;
+  app.N.resources = {
+    effectiveRunLimit: () => cap,
+    isLowPower: () => cap === 1,
+  };
+  const first = await app.N.runs.startRun('run', {
+    command: 'npm run dev', cwd: 'C:/repo', root: 'C:/repo',
+  });
+  const second = await app.N.runs.startRun('test', {
+    command: 'npm test', cwd: 'C:/repo', root: 'C:/repo',
+  });
+  assert.equal(first.status, 'running');
+  assert.equal(second.status, 'running');
+  assert.equal(app.invoked.filter((item) => item.cmd === 'run_start').length, 2);
+
+  cap = 1;
+  app.N.runs.resourcesChanged();
+  assert.equal(first.status, 'running');
+  assert.equal(second.status, 'running');
+  const third = await app.N.runs.startRun('build', {
+    command: 'npm run build', cwd: 'C:/repo', root: 'C:/repo',
+  });
+  assert.equal(third.status, 'queued');
+  assert.equal(app.invoked.filter((item) => item.cmd === 'run_start').length, 2);
+  assert.equal(app.N.runs.activity().filter((item) => item.status === 'queued').length, 1);
+
+  app.listeners['run:exit']({ id: first.id, code: 0, stopped: false });
+  await settle();
+  assert.equal(second.status, 'running');
+  assert.equal(third.status, 'queued');
+
+  app.listeners['run:exit']({ id: second.id, code: 0, stopped: false });
+  await settle();
+  assert.equal(third.status, 'running');
+  const starts = app.invoked.filter((item) => item.cmd === 'run_start');
+  assert.equal(starts.length, 3);
+  assert.equal(starts[2].args.id, third.id);
+  app.listeners['run:exit']({ id: third.id, code: 0, stopped: false });
+});

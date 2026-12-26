@@ -48,9 +48,10 @@
   });
 
   // Every few seconds, each agent in a worktree shows its changes against its last commit.
+  // Hidden windows and low-resource mode poll less often; state stays as last read.
   let refreshing = false;
   async function refresh() {
-    if (refreshing) return;
+    if (refreshing || document.hidden) return;
     refreshing = true;
     try {
       const targets = N.store.sessions.filter((s) => s.cwd && !s.exited);
@@ -61,11 +62,30 @@
           s.diff = 'changes unavailable';
         }
       }));
-      N.room.update();
+      if (document.body.dataset.view === 'room') N.room.update();
     } finally {
       refreshing = false;
     }
   }
 
-  setInterval(refresh, 5000);
+  function nextDelay() {
+    try {
+      if (N.resources && typeof N.resources.anyLowPower === 'function' && N.resources.anyLowPower()) return 10000;
+    } catch (err) {
+      // Fall back to the normal interval.
+    }
+    return 5000;
+  }
+
+  function schedule() {
+    setTimeout(async () => {
+      await refresh().catch(() => {});
+      schedule();
+    }, nextDelay());
+  }
+
+  schedule();
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) refresh().catch(() => {});
+  });
 })();

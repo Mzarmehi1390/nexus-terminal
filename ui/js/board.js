@@ -1274,6 +1274,7 @@
     paintCounts();
     paintFilters();
     showActiveTerminal();
+    if (N.resources && typeof N.resources.renderVisible === 'function') N.resources.renderVisible();
   }
 
   function cleanupRuntime(taskId) {
@@ -1316,6 +1317,7 @@
     outputTimers.set(task.id, setTimeout(() => {
       outputTimers.delete(task.id);
       if (rt.handled || currentBoard() !== board) return;
+      if (N.store.view !== 'project' || document.hidden) return;
       if (cards.has(task.id)) patchCard(task);
       if (selectedTaskId === task.id) paintTerminalHeader();
     }, 120));
@@ -1349,6 +1351,15 @@
 
   function boardLimits(board) {
     return board && board.limits ? board.limits : normalizeLimits(null);
+  }
+
+  function lowPowerBoard(board) {
+    try {
+      return !!(board && N.resources && typeof N.resources.isLowPower === 'function'
+        && N.resources.isLowPower(board.path));
+    } catch (err) {
+      return false;
+    }
   }
 
   function capacityFor(board, command) {
@@ -1413,7 +1424,9 @@
     while (guard++ < 100) {
       const active = board.tasks.filter((task) => RUNNING.has(task.status));
       const limits = boardLimits(board);
-      if (active.length >= limits.maxParallel) break;
+      const lowPower = lowPowerBoard(board);
+      const maxParallel = lowPower ? 1 : limits.maxParallel;
+      if (active.length >= maxParallel) break;
       if (!board.is_git && active.length >= 1) break;
       const queued = board.tasks
         .filter((task) => task.status === 'queued' && pendingRuns.has(task.id))
@@ -1437,7 +1450,8 @@
         }
         const command = pending.cli.command;
         const sameAgent = active.filter((item) => item.assignee && item.assignee.command === command).length;
-        if (sameAgent >= capacityFor(board, command)) continue;
+        const capacity = lowPower ? 1 : capacityFor(board, command);
+        if (sameAgent >= capacity) continue;
         pick = task;
         break;
       }
@@ -1905,16 +1919,17 @@
         changed = true;
       }
     }
+    const visible = N.store.view === 'project';
     if (changed) {
       saveBoards();
-      if (currentBoard()) {
+      if (currentBoard() && visible) {
         paintCounts();
         renderAgents();
         paintTerminalHeader();
       }
     }
     const board = currentBoard();
-    if (board && N.store.view === 'project') {
+    if (board && visible) {
       if (filter !== 'all' && board.tasks.some(t => FILTERS[filter](t) !== cards.has(t.id))) rebuildList();
       for (const rt of runtimes.values()) {
         if (!rt.handled && rt.boardKey === board.key) patchCard(rt.task);
@@ -2886,6 +2901,44 @@
       const board = currentBoard();
       const task = board ? board.tasks.find((item) => item.id === taskId) : null;
       return task && task.lastRun ? task.lastRun : null;
+    },
+    listProjects: () => Object.values(boards).map((board) => ({
+      key: board.key,
+      path: board.path,
+      name: board.name,
+      is_git: !!board.is_git,
+      git_root: board.git_root || '',
+      limits: { maxParallel: boardLimits(board).maxParallel },
+      tasks: board.tasks.map((task) => ({
+        id: task.id,
+        title: task.title,
+        status: task.status,
+        worktree: task.worktree || '',
+        worktreeName: task.worktreeName || '',
+        branch: task.branch || '',
+        assigneeName: task.assignee ? task.assignee.name : '',
+      })),
+    })),
+    setMaxParallel: (key, value) => {
+      const wanted = Math.min(MAX_LIMIT, Math.max(1, Math.floor(Number(value) || 0)));
+      if (!Number.isFinite(wanted) || wanted < 1) return false;
+      const board = boards[key] || Object.values(boards).find((item) => normalizeKey(item.path) === normalizeKey(key));
+      if (!board) return false;
+      const limits = boardLimits(board);
+      board.limits = normalizeLimits({ maxParallel: wanted, capacity: limits.capacity });
+      board.updatedAt = Date.now();
+      saveBoards();
+      if (currentBoard() === board) scheduleBoard(board);
+      return true;
+    },
+    resourcesChanged: (projectPath) => {
+      const board = currentBoard();
+      if (!board) return;
+      if (projectPath && normalizeKey(board.path) !== normalizeKey(projectPath)) {
+        const inside = normalizeKey(board.path).startsWith(normalizeKey(projectPath) + '/');
+        if (!inside) return;
+      }
+      scheduleBoard(board);
     },
     sendTaskFeedback: async (taskId, message) => {
       const board = currentBoard();

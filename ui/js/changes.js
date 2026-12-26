@@ -327,7 +327,10 @@
       }
     }
     if (typeof setInterval === 'function') {
-      setInterval(() => { refreshRoots().catch(() => {}); }, ROOT_REFRESH_MS);
+      setInterval(() => {
+        if (typeof document !== 'undefined' && document.hidden) return;
+        refreshRoots().catch(() => {});
+      }, ROOT_REFRESH_MS);
     }
     if (typeof setTimeout === 'function') {
       setTimeout(() => { refreshRoots().catch(() => {}); }, 0);

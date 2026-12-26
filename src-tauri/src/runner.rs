@@ -287,6 +287,16 @@ impl Runner {
             let _ = self.stop(&id);
         }
     }
+
+    /// Active command root processes, for per-project resource measurement.
+    pub fn pids(&self) -> Vec<(String, u32)> {
+        self.runs
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|(id, running)| (id.clone(), running.pid))
+            .collect()
+    }
 }
 
 #[tauri::command]

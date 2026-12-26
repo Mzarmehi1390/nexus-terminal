@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="room.css">
   <link rel="stylesheet" href="runner.css">
   <link rel="stylesheet" href="reviewer.css">
+  <link rel="stylesheet" href="resources.css">
 </head>
 <body data-side="open" data-view="term" data-composer="on">
   <div id="app">
@@ -49,6 +50,7 @@
         <button class="side-btn" id="go-editor" data-icon-before="file-text">Editor</button>
         <button class="side-btn" id="go-run" data-icon-before="play">Run &amp; debug</button>
         <button class="side-btn" id="go-review" data-icon-before="git-branch">Review &amp; merge</button>
+        <button class="side-btn" id="go-resources" data-icon-before="sliders">Resources &amp; capacity</button>
         <button class="side-btn" id="toggle-browser" data-icon-before="globe">Browser</button>
       </div>
       <div class="side-foot">
@@ -196,6 +198,16 @@
               <div class="spacer"></div>
               <button id="project-change" type="button" data-icon-before="folder-open">Open folder</button>
             </header>
+
+            <div id="project-resources" class="project-resources" hidden aria-label="Project resource use">
+              <span class="res-pill" id="project-res-active">0 processes</span>
+              <span class="res-pill" id="project-res-queue">Queue 0</span>
+              <span class="res-pill" id="project-res-cpu">CPU 0%</span>
+              <span class="res-pill" id="project-res-mem">0 MB</span>
+              <span class="tag res-lowbadge" id="project-res-lowpower" hidden>Low power</span>
+              <div class="spacer"></div>
+              <button id="project-res-open" type="button" class="small" data-icon-before="sliders">Resources &amp; capacity</button>
+            </div>
 
             <p id="board-warning" role="alert" hidden></p>
             <div id="project-empty">
@@ -480,6 +492,14 @@
                   <p id="run-error" class="error" role="alert"></p>
                 </section>
 
+                <section class="run-card" aria-label="Active runs and queue">
+                  <div class="run-card-head">
+                    <span class="ed-pane-title">Runs &amp; queue</span>
+                    <span id="run-queue-count" class="muted"></span>
+                  </div>
+                  <div id="run-list"></div>
+                </section>
+
                 <section class="run-card" aria-label="Node.js debugger">
                   <div class="run-card-head">
                     <span class="ed-pane-title">Node.js debugger</span>
@@ -540,7 +560,7 @@
                     <span class="task-label">Output</span>
                     <span id="runner-output-meta" class="muted"></span>
                   </div>
-                  <pre id="runner-output" dir="auto"></pre>
+                  <div id="runner-output" class="run-output" dir="auto"></div>
                 </div>
               </section>
             </div>
@@ -1028,6 +1048,19 @@
     </form>
   </dialog>
 
+  <dialog id="resources-dialog" aria-labelledby="resources-heading">
+    <div class="resources-head">
+      <h2 id="resources-heading">Resources &amp; capacity</h2>
+      <button type="button" class="icon" id="resources-close" data-icon="x" title="Close resource settings" aria-label="Close resource settings"></button>
+    </div>
+    <p class="muted">Lowering a limit only queues new tasks and commands; running work keeps going until it finishes or you stop it.</p>
+    <div id="resources-list"></div>
+    <p id="resources-global" class="muted"></p>
+    <menu>
+      <button type="button" id="resources-done" class="primary">Done</button>
+    </menu>
+  </dialog>
+
   <div id="pane-store" hidden></div>
   <div id="board-pane-store" hidden></div>
 
@@ -1069,6 +1102,7 @@
   <script src="vendor/codemirror/mode/swift/swift.js"></script>
   <script src="vendor/codemirror/mode/meta.js"></script>
   <script src="js/core.js"></script>
+  <script src="js/resource-core.js"></script>
   <script src="js/theme.js"></script>
   <script src="js/rtl.js"></script>
   <script src="js/sessions.js"></script>
@@ -1078,6 +1112,7 @@
   <script src="js/changes.js"></script>
   <script src="js/run-core.js"></script>
   <script src="js/runs.js"></script>
+  <script src="js/resources.js"></script>
   <script src="js/review-core.js"></script>
   <script src="js/keys.js"></script>
   <script src="js/view.js"></script>

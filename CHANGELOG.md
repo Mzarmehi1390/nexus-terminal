@@ -1,5 +1,30 @@
 # Changelog
 
+## Unreleased — resources and capacity management
+
+- Added per-project resource measurement: a Rust command aggregates CPU,
+  memory and process counts over the descendant process tree of each managed
+  session and run, and the interface maps them to project folders and worktrees.
+- Added a project resource bar in the Project workspace and a Resources &
+  capacity dialog showing active processes, queue length and measured CPU and
+  memory for every project plus host totals.
+- Added per-project low-resource mode and configurable parallel task and
+  command caps (1–8). New work queues at the limit and starts in FIFO order as
+  capacity frees up; lowering a limit or enabling low-resource mode never
+  interrupts active tasks or commands.
+- The Run view now supports multiple running commands with a visible queue,
+  bounded output history per run and pruned finished-run history.
+- Long lists are kept responsive: the run output console renders only the
+  visible line window, and change events, review files, run errors and run list
+  rows skip off-screen layout.
+- Hidden panels stop continuous redraws while preserving their state and
+  pending input requests: the Agent Room skips DOM updates outside the room,
+  the project board skips DOM paints outside the project view, and change,
+  worktree, status and resource polling slows or pauses when hidden.
+- Added pure helper tests for resource formatting, settings and effective
+  limits, project path matching, usage aggregation, output trimming and
+  virtual windows, plus a run queue test and markup checks.
+
 ## Unreleased — review and merge worktree results
 
 - Added Git review and merge commands: a worktree's changes against the

@@ -14,7 +14,7 @@ const editorSrc = readFileSync(path.join(ui, 'js/editor.js'), 'utf8');
 
 test('interface scripts parse as valid JavaScript', () => {
   const files = [
-    'core.js', 'sessions.js', 'agents.js', 'collab-core.js', 'collab.js',
+    'core.js', 'resource-core.js', 'resources.js', 'sessions.js', 'agents.js', 'collab-core.js', 'collab.js',
     'changes-core.js', 'changes.js', 'run-core.js', 'runs.js', 'review-core.js',
     'room.js', 'runner.js', 'reviewer.js',
     'editor-core.js', 'lsp.js', 'editor.js', 'view.js', 'app.js', 'keys.js', 'board.js', 'plan.js',
@@ -44,6 +44,7 @@ test('every local script and stylesheet referenced by index.html exists', () => 
   assert.ok(existsSync(path.join(ui, 'room.css')));
   assert.ok(existsSync(path.join(ui, 'runner.css')));
   assert.ok(existsSync(path.join(ui, 'reviewer.css')));
+  assert.ok(existsSync(path.join(ui, 'resources.css')));
 });
 
 test('index.html has unique IDs and every editor ID selector exists', () => {
@@ -54,7 +55,7 @@ test('index.html has unique IDs and every editor ID selector exists', () => {
     assert.ok(!ids.has(match[1]), 'duplicate id: ' + match[1]);
     ids.add(match[1]);
   }
-  for (const file of ['editor.js', 'view.js', 'room.js', 'collab.js', 'changes.js', 'runner.js', 'reviewer.js', 'app.js']) {
+  for (const file of ['editor.js', 'view.js', 'room.js', 'collab.js', 'changes.js', 'runner.js', 'reviewer.js', 'resources.js', 'app.js']) {
     const source = readFileSync(path.join(ui, 'js', file), 'utf8');
     const selRe = /\$\('#([A-Za-z0-9_-]+)'\)/g;
     while ((match = selRe.exec(source))) {
@@ -136,6 +137,21 @@ test('index.html has unique IDs and every editor ID selector exists', () => {
   assert.ok(ids.has('remove-worktree-dialog'));
   assert.ok(ids.has('remove-branch-check'));
   assert.ok(ids.has('remove-worktree-confirm'));
+  assert.ok(ids.has('go-resources'));
+  assert.ok(ids.has('project-resources'));
+  assert.ok(ids.has('project-res-active'));
+  assert.ok(ids.has('project-res-queue'));
+  assert.ok(ids.has('project-res-cpu'));
+  assert.ok(ids.has('project-res-mem'));
+  assert.ok(ids.has('project-res-lowpower'));
+  assert.ok(ids.has('project-res-open'));
+  assert.ok(ids.has('resources-dialog'));
+  assert.ok(ids.has('resources-close'));
+  assert.ok(ids.has('resources-list'));
+  assert.ok(ids.has('resources-global'));
+  assert.ok(ids.has('resources-done'));
+  assert.ok(ids.has('run-list'));
+  assert.ok(ids.has('run-queue-count'));
 });
 
 test('icons used by the editor and markup exist in core.js', () => {

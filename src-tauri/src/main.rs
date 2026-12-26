@@ -257,6 +257,7 @@ fn main() {
             pty_kill,
             clis_detect,
             sys_status,
+            system::sys_resources,
             git_worktree,
             git_worktree_ensure,
             project::project_inspect,

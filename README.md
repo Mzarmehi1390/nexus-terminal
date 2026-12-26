@@ -36,20 +36,22 @@ Rust backend (`src-tauri/src/`):
   references, rename, formatting and published diagnostics
 - `browser.rs`: the built-in browser — its own window with a toolbar webview and
   a page webview, navigation history kept in Rust
-- `system.rs`: CPU, memory, uptime and host information
+- `system.rs`: CPU, memory, uptime and host information, plus measured CPU,
+  memory and process counts for each managed session and command process tree
 
 Interface (`ui/`):
 
 - `index.html`, `styles.css`, `project.css`, `editor.css`, `room.css`,
-  `runner.css`, `reviewer.css`: the main window (sidebar, tabs, split panes,
-  room, project workspace, editor, run view, review view, dialogs)
+  `runner.css`, `reviewer.css`, `resources.css`: the main window (sidebar, tabs,
+  split panes, room, project workspace, editor, run view, review view, resource
+  settings, dialogs)
 - `browser.html`, `browser.css`, `home.html`, `home.css`: the built-in browser's
   toolbar and home page
-- `js/`: the interface modules (core helpers and inline SVG icons, theme, RTL
-  shaping, sessions, collaboration store and helpers, live change store and
-  helpers, run store and helpers, review helpers, panes, room, runner,
-  reviewer, agents, composer, search, editor, browser, status, CLIs,
-  worktrees, SSH, diff, settings, shortcuts, persistence, app)
+- `js/`: the interface modules (core helpers and inline SVG icons, resource
+  helpers and store, theme, RTL shaping, sessions, collaboration store and
+  helpers, live change store and helpers, run store and helpers, review helpers,
+  panes, room, runner, reviewer, agents, composer, search, editor, browser,
+  status, CLIs, worktrees, SSH, diff, settings, shortcuts, persistence, app)
 - `vendor/`: xterm.js, addon-fit and addon-search, and CodeMirror 5 with its
   search, folding, bracket, comment, mode and syntax modules (MIT)
 
@@ -155,6 +157,17 @@ Interface (`ui/`):
   `--inspect-brk`, applies breakpoints added from a file and line or the editor
   cursor, supports continue and step over/into/out, and shows call frames and
   local variables that can be expanded to inspect nested objects.
+- **Resources & capacity**: the Project workspace shows the active process
+  count, queue length and measured CPU and memory for the open project, and the
+  Resources & capacity dialog lists these for every project folder together
+  with host totals. Each project has a low-resource mode and configurable
+  parallel task and command caps (1–8). Lowering a cap or turning on
+  low-resource mode never stops running tasks or commands; new work waits in a
+  FIFO queue and starts as capacity frees up, and the Run view lists running and
+  queued commands. Run output history is bounded per run (smaller in
+  low-resource mode), finished runs are pruned, and long lists use windowed
+  rendering or off-screen skipping. Hidden panels stop redrawing while keeping
+  their state, selections and pending input requests.
 - **Review & merge**: each task worktree or worktree agent can be reviewed
   against the project repository's current destination branch. The view lists
   modified, new and deleted files with committed/uncommitted state, shows

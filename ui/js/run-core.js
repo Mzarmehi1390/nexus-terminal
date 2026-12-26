@@ -478,6 +478,7 @@
     if (status === 'failed') return 'Failed';
     if (status === 'stopped') return 'Stopped';
     if (status === 'running') return 'Running';
+    if (status === 'queued') return 'Queued';
     return 'Not run';
   }
 
@@ -491,7 +492,7 @@
   function normalizeRunReport(raw) {
     if (!raw || typeof raw !== 'object') return null;
     const kind = ['run', 'build', 'test', 'debug'].includes(raw.kind) ? raw.kind : 'run';
-    const status = ['passed', 'failed', 'stopped', 'running'].includes(raw.status) ? raw.status : 'stopped';
+    const status = ['passed', 'failed', 'stopped', 'running', 'queued'].includes(raw.status) ? raw.status : 'stopped';
     const errors = [];
     for (const item of Array.isArray(raw.errors) ? raw.errors : []) {
       if (!item || typeof item !== 'object') continue;

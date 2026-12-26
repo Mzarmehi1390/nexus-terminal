@@ -6,13 +6,17 @@
 
   const N = window.Nexus;
   const Core = N.runCore;
+  const RC = N.resourceCore || null;
   const invoke = N.bridge.invoke;
   const CONFIG_KEY = 'nexus.run.config.v1';
   const SEQ_KEY = 'run';
+  const MAX_RECENT_RUNS = 10;
   const listeners = new Set();
 
   let configs = loadConfigs();
   let activeRun = null;
+  let runs = [];
+  let promoting = false;
   let seq = 0;
   let debug = idleDebug();
 
@@ -136,17 +140,123 @@
     return target;
   }
 
-  function maybeDetectService(data) {
-    if (!activeRun || activeRun.serviceUrl) return;
-    if (!/https?:\/\//i.test(activeRun.output)) return;
-    const found = Core.detectServiceUrl(activeRun.output);
+  function maybeDetectService(run) {
+    if (!run || run.serviceUrl) return;
+    if (!/https?:\/\//i.test(run.output)) return;
+    const found = Core.detectServiceUrl(run.output);
     if (!found) return;
-    activeRun.serviceUrl = found;
-    if (!activeRun.serviceOpened) {
-      activeRun.serviceOpened = true;
+    run.serviceUrl = found;
+    if (!run.serviceOpened) {
+      run.serviceOpened = true;
       openServiceUrl(found).catch(() => {});
     }
     notify();
+  }
+
+  function sameRoot(a, b) {
+    const left = Core.pathKey(a || '');
+    return !!left && left === Core.pathKey(b || '');
+  }
+
+  function runCap(root) {
+    try {
+      if (N.resources && typeof N.resources.effectiveRunLimit === 'function') {
+        const value = Number(N.resources.effectiveRunLimit(root));
+        if (Number.isFinite(value) && value >= 1) return Math.floor(value);
+      }
+    } catch (err) {
+      // Fall through to the default cap.
+    }
+    return 2;
+  }
+
+  function activeRunsForRoot(root) {
+    return runs.filter((run) => run.status === 'running' && sameRoot(run.root || run.cwd, root));
+  }
+
+  function canLaunch(run) {
+    if (!run || run.status !== 'queued') return false;
+    if (activeRunsForRoot(run.root || run.cwd).length >= runCap(run.root || run.cwd)) return false;
+    if (run.kind === 'debug' && runs.some((other) =>
+      other.id !== run.id && other.kind === 'debug' && other.status === 'running')) return false;
+    return true;
+  }
+
+  function pruneRuns() {
+    const finished = runs
+      .filter((run) => run.status !== 'running' && run.status !== 'queued')
+      .sort((a, b) => (b.endedAt || b.createdAt || 0) - (a.endedAt || a.createdAt || 0));
+    const keep = new Set(finished.slice(0, MAX_RECENT_RUNS));
+    runs = runs.filter((run) =>
+      run.status === 'running' || run.status === 'queued' || keep.has(run) || run === activeRun);
+  }
+
+  function appendOutput(run, chunk) {
+    if (!run || !chunk) return;
+    const low = !!(N.resources && typeof N.resources.isLowPower === 'function'
+      && N.resources.isLowPower(run.root || run.cwd));
+    let next = run.output + chunk;
+    if (RC && typeof RC.limitOutput === 'function') {
+      next = RC.limitOutput(next, low ? 80000 : 200000, low ? 1500 : 4000);
+    } else {
+      next = next.slice(-Core.MAX_OUTPUT);
+    }
+    run.output = next;
+  }
+
+  function failRun(run, message) {
+    run.status = 'failed';
+    run.error = message;
+    run.errors = [{ file: '', rel: '', line: 1, column: 1, severity: 'error', message }];
+    appendOutput(run, message + '\n');
+    run.endedAt = Date.now();
+    run.durationMs = Math.max(0, run.endedAt - (run.startedAt || run.createdAt || run.endedAt));
+    if (run.kind === 'debug' && debug.runId === run.id) finishDebug();
+    recordTaskReport(run);
+    pruneRuns();
+    notify();
+    promoteQueued().catch(() => {});
+  }
+
+  async function startProcess(run) {
+    if (!run || run.status !== 'queued') return;
+    run.status = 'running';
+    run.startedAt = Date.now();
+    if (run.kind === 'debug') beginDebug(run);
+    recordTaskReport(run);
+    notify();
+    try {
+      await invoke('run_start', { id: run.id, command: run.command, cwd: run.cwd });
+    } catch (err) {
+      const message = errText(err);
+      failRun(run, message);
+      throw new Error(message);
+    }
+  }
+
+  async function promoteQueued() {
+    if (promoting) return;
+    promoting = true;
+    try {
+      let progressed = true;
+      while (progressed) {
+        progressed = false;
+        const queued = runs
+          .filter((run) => run.status === 'queued')
+          .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+        for (const run of queued) {
+          if (!canLaunch(run)) continue;
+          try {
+            await startProcess(run);
+          } catch (err) {
+            // The failed run is finalized; later queued runs may still start.
+          }
+          progressed = true;
+        }
+      }
+    } finally {
+      promoting = false;
+    }
   }
 
   async function startRun(kind, options) {
@@ -155,9 +265,6 @@
     const cwd = String(opts.cwd == null ? '' : opts.cwd).trim();
     if (!command) throw new Error('Enter a command to run.');
     if (!cwd) throw new Error('Choose a working folder first.');
-    if (activeRun && activeRun.status === 'running') {
-      throw new Error('A command is already running. Stop it first.');
-    }
     const id = nextRunId();
     const task = boardTask(opts.taskId);
     const run = {
@@ -167,46 +274,51 @@
       cwd,
       taskId: opts.taskId || '',
       taskTitle: task ? task.title : '',
-      root: opts.root || projectRoot(),
-      status: 'running',
+      root: opts.root || projectRoot() || cwd,
+      status: 'queued',
       exitCode: null,
       stopped: false,
       errors: [],
       output: '',
       serviceUrl: '',
       serviceOpened: false,
-      startedAt: Date.now(),
+      createdAt: Date.now(),
+      startedAt: 0,
       endedAt: 0,
       durationMs: 0,
       error: '',
       debugWsUrl: '',
     };
-    if (run.kind === 'debug') beginDebug(run);
+    runs.push(run);
     activeRun = run;
+    pruneRuns();
     recordTaskReport(run);
     notify();
-    try {
-      await invoke('run_start', { id, command, cwd });
-    } catch (err) {
-      const message = errText(err);
-      run.status = 'failed';
-      run.error = message;
-      run.errors = [{ file: '', rel: '', line: 1, column: 1, severity: 'error', message }];
-      run.output = (run.output + message + '\n').slice(-Core.MAX_OUTPUT);
-      run.endedAt = Date.now();
-      run.durationMs = Math.max(0, run.endedAt - run.startedAt);
-      if (run.kind === 'debug') finishDebug(run);
-      recordTaskReport(run);
-      notify();
-      throw new Error(message);
+    if (canLaunch(run)) {
+      await startProcess(run);
+    } else {
+      promoteQueued().catch(() => {});
     }
     return run;
   }
 
   async function stopRun() {
-    if (!activeRun || activeRun.status !== 'running') return false;
+    const run = activeRun;
+    if (!run) return false;
+    if (run.status === 'queued') {
+      run.status = 'stopped';
+      run.stopped = true;
+      run.endedAt = Date.now();
+      run.durationMs = 0;
+      recordTaskReport(run);
+      pruneRuns();
+      notify();
+      promoteQueued().catch(() => {});
+      return true;
+    }
+    if (run.status !== 'running') return false;
     try {
-      await invoke('run_stop', { id: activeRun.id });
+      await invoke('run_stop', { id: run.id });
     } catch (err) {
       // The process may have exited just before the stop arrived.
     }
@@ -214,32 +326,34 @@
   }
 
   function finishRun(id, code, stopped) {
-    const run = activeRun;
-    if (!run || run.id !== id) return;
+    const run = runs.find((item) => item.id === id);
+    if (!run || run.status !== 'running') return;
     run.status = Core.runStatus(code, stopped);
     run.exitCode = Number.isFinite(Number(code)) ? Math.floor(Number(code)) : null;
     run.stopped = !!stopped;
     run.endedAt = Date.now();
-    run.durationMs = Math.max(0, run.endedAt - run.startedAt);
+    run.durationMs = Math.max(0, run.endedAt - (run.startedAt || run.createdAt || run.endedAt));
     run.errors = Core.parseErrors(run.output, run.cwd);
     if (!run.serviceUrl) {
       const found = Core.detectServiceUrl(run.output);
       if (found) run.serviceUrl = found;
     }
-    if (run.kind === 'debug') finishDebug(run);
+    if (run.kind === 'debug' && debug.runId === run.id) finishDebug();
     recordTaskReport(run);
+    pruneRuns();
     notify();
+    promoteQueued().catch(() => {});
   }
 
   function handleOutput(payload) {
     if (!payload || typeof payload.id !== 'string') return;
-    const run = activeRun;
-    if (!run || run.id !== payload.id) return;
+    const run = runs.find((item) => item.id === payload.id);
+    if (!run) return;
     const chunk = typeof payload.data === 'string' ? payload.data : '';
     if (!chunk) return;
-    run.output = (run.output + chunk).slice(-Core.MAX_OUTPUT);
+    appendOutput(run, chunk);
     if (run.kind === 'debug') debugOnOutput(run, chunk);
-    maybeDetectService(chunk);
+    maybeDetectService(run);
     notify();
   }
 
@@ -732,12 +846,57 @@
   function reportForTask(taskId) {
     if (!taskId) return null;
     if (activeRun && activeRun.taskId === taskId) return snapshotReport(activeRun);
+    const matching = runs
+      .filter((run) => run.taskId === taskId)
+      .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))[0];
+    if (matching) return snapshotReport(matching);
     try {
       if (N.board && typeof N.board.lastRunFor === 'function') return N.board.lastRunFor(taskId);
     } catch (err) {
       // No saved report.
     }
     return null;
+  }
+
+  function selectRun(id) {
+    const run = runs.find((item) => item.id === id);
+    if (!run) return false;
+    activeRun = run;
+    notify();
+    return true;
+  }
+
+  function activity() {
+    return runs
+      .slice()
+      .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
+      .slice(0, 20)
+      .map((run) => ({
+        id: run.id,
+        kind: run.kind,
+        status: run.status,
+        command: run.command,
+        cwd: run.cwd,
+        root: run.root || run.cwd,
+        taskId: run.taskId || '',
+        taskTitle: run.taskTitle || '',
+        createdAt: run.createdAt || 0,
+        startedAt: run.startedAt || 0,
+        endedAt: run.endedAt || 0,
+        exitCode: run.exitCode,
+        error: run.error || '',
+      }));
+  }
+
+  function usageInfo(id) {
+    const run = runs.find((item) => item.id === id);
+    if (!run) return null;
+    return { root: run.root || run.cwd, cwd: run.cwd, status: run.status };
+  }
+
+  function resourcesChanged() {
+    promoteQueued().catch(() => {});
+    notify();
   }
 
   function openReport(taskId) {
@@ -758,6 +917,10 @@
     active: () => (activeRun ? snapshotReport(activeRun) : null),
     activeErrors: () => (activeRun ? activeRun.errors.slice() : []),
     activeOutput: () => (activeRun ? activeRun.output : ''),
+    selectRun,
+    activity,
+    usageInfo,
+    resourcesChanged,
     errorTargets,
     sendErrorToAgent,
     reportForTask,

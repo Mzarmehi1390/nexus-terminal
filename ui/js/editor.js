@@ -211,6 +211,7 @@
       paneOpen: false,
       follow: false,
       subscribed: false,
+      dirty: false,
       eventId: null,
       event: null,
       ops: [],
@@ -4359,6 +4360,7 @@
 
   function renderChangesList() {
     if (!els.changesList) return;
+    state.changes.dirty = false;
     els.changesList.replaceChildren();
     const events = N.changes && typeof N.changes.all === 'function' ? N.changes.all() : [];
     if (!events.length) {
@@ -4401,10 +4403,18 @@
 
   function onChangesUpdated() {
     if (!state.initialized) return;
-    renderChangesList();
+    if (N.store.view !== 'editor' || document.hidden) {
+      state.changes.dirty = true;
+      return;
+    }
     if (state.changes.eventId) {
       const event = N.changes && N.changes.findEvent ? N.changes.findEvent(state.changes.eventId) : null;
       if (!event) closeChange();
+    }
+    if (state.changes.paneOpen) {
+      renderChangesList();
+    } else {
+      state.changes.dirty = true;
     }
     followLatestChange(false);
   }
@@ -4639,6 +4649,7 @@
     checkDiskChanges();
     activateLspForTab(activeTab());
     if (state.lsp.problemsOpen) updateProblemsUi();
+    if (state.changes.dirty && state.changes.paneOpen) onChangesUpdated();
     if (state.changes.follow) followLatestChange(false);
   }
 
