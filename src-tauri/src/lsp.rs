@@ -130,13 +130,18 @@ fn server_name(language: &str) -> &'static str {
 
 fn guide_for(language: &str) -> Vec<GuideStep> {
     if language == "rust" {
+        let install_hint = if cfg!(windows) {
+            "Make sure rust-analyzer is on PATH. rustup installs it in %USERPROFILE%\\.cargo\\bin on Windows."
+        } else {
+            "Make sure rust-analyzer is on PATH. rustup installs it in ~/.cargo/bin."
+        };
         return vec![
             GuideStep {
                 text: "Install Rust with rustup from https://rustup.rs, then add the language server:".into(),
                 command: Some("rustup component add rust-analyzer".into()),
             },
             GuideStep {
-                text: "Make sure rust-analyzer is on PATH. rustup installs it in %USERPROFILE%\\.cargo\\bin on Windows.".into(),
+                text: install_hint.into(),
                 command: Some("rust-analyzer --version".into()),
             },
             GuideStep {
@@ -314,6 +319,8 @@ fn search_dirs(root: &Path, include_project_local: bool) -> Vec<PathBuf> {
     if let Some(path) = std::env::var_os("PATH") {
         dirs.extend(std::env::split_paths(&path));
     }
+    // Installer folders and Linux version managers the app's own PATH may miss.
+    dirs.extend(crate::detect::candidate_dirs());
     if let Some(home) = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")) {
         let home = PathBuf::from(home);
         dirs.push(home.join(".cargo").join("bin"));
@@ -490,6 +497,26 @@ fn resolve_typescript(root: &Path) -> Option<ResolvedServer> {
                 home.join(".local").join("lib").join("node_modules"),
             ] {
                 let pkg = base.join("typescript-language-server");
+                if let Some(script) = package_cli(&pkg) {
+                    return Some(node_script(node, &script));
+                }
+            }
+        }
+        if !cfg!(windows) {
+            for base in ["/usr/local/lib/node_modules", "/usr/lib/node_modules"] {
+                let pkg = PathBuf::from(base).join("typescript-language-server");
+                if let Some(script) = package_cli(&pkg) {
+                    return Some(node_script(node, &script));
+                }
+            }
+        }
+        if !cfg!(windows) {
+            if let Some(data) = std::env::var_os("XDG_DATA_HOME") {
+                let pkg = PathBuf::from(data)
+                    .join("npm")
+                    .join("lib")
+                    .join("node_modules")
+                    .join("typescript-language-server");
                 if let Some(script) = package_cli(&pkg) {
                     return Some(node_script(node, &script));
                 }

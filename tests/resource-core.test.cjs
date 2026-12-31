@@ -62,6 +62,16 @@ test('project paths map to their project across folders and worktrees', () => {
   assert.equal(core.projectKeyForPath(projects, ''), '');
 });
 
+test('Linux paths compare case-sensitively while Windows paths do not', () => {
+  const core = loadCore();
+  const linux = [{ key: 'l1', path: '/home/user/Repo', git_root: '/home/user/Repo', tasks: [] }];
+  assert.equal(core.projectKeyForPath(linux, '/home/user/Repo/src/a.js'), 'l1');
+  assert.equal(core.projectKeyForPath(linux, '/home/user/repo/src/a.js'), '');
+  assert.equal(core.projectKeyForPath(linux, '/home/user/Repo2/a.js'), '');
+  assert.equal(core.comparablePath('C:\\Repo\\Src'), 'c:/repo/src');
+  assert.equal(core.comparablePath('/home/User/Src'), '/home/User/Src');
+});
+
 test('usage is aggregated per project from measured process trees', () => {
   const core = loadCore();
   const projects = [

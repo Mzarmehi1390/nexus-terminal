@@ -58,6 +58,13 @@ fn shell_command(command: &str) -> Command {
     {
         let mut cmd = Command::new("sh");
         cmd.arg("-c").arg(command);
+        #[cfg(unix)]
+        {
+            use std::os::unix::process::CommandExt;
+            // Run the command in its own process group so Stop can end everything
+            // it spawned (the shell, the test runner and their child processes).
+            cmd.process_group(0);
+        }
         cmd
     }
 }
@@ -72,12 +79,24 @@ fn kill_tree(pid: u32) {
             .creation_flags(CREATE_NO_WINDOW)
             .output();
     }
-    #[cfg(not(windows))]
+    #[cfg(unix)]
     {
-        let _ = Command::new("kill")
-            .args(["-TERM", &pid.to_string()])
-            .status();
+        let pgid = -(pid as i32);
+        unsafe {
+            libc::kill(pgid, libc::SIGTERM);
+        }
+        // A process that ignores SIGTERM must not keep the whole run alive.
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(800));
+            unsafe {
+                if libc::kill(pgid, 0) == 0 {
+                    libc::kill(pgid, libc::SIGKILL);
+                }
+            }
+        });
     }
+    #[cfg(not(any(windows, unix)))]
+    let _ = pid;
 }
 
 /// Incremental UTF-8 decoder so a multi-byte character split across reads is

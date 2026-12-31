@@ -61,7 +61,7 @@
   }
 
   function normalizeKey(path) {
-    return RC.normalizePath(path).toLowerCase();
+    return RC.comparablePath(path);
   }
 
   function projectList() {
@@ -82,7 +82,7 @@
       const project = projects.find((item) => String(item.key || item.path) === key);
       if (project && project.path) return normalizeKey(project.path);
     }
-    return raw.toLowerCase();
+    return normalizeKey(raw);
   }
 
   function settingsFor(path) {

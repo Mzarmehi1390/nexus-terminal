@@ -57,9 +57,21 @@
     return String(path == null ? '' : path).replace(/\\/g, '/').replace(/\/+$/, '');
   }
 
+  // Windows paths are case-insensitive; Linux paths (and file names) are not.
+  // Comparing by the platform's own rules keeps "Repo" and "repo" apart on Linux.
+  function isWindowsPath(value) {
+    const raw = String(value == null ? '' : value);
+    return /^[A-Za-z]:[\\/]/.test(raw) || raw.startsWith('//') || raw.includes('\\');
+  }
+
+  function comparablePath(path) {
+    const normalized = normalizePath(path);
+    return isWindowsPath(path) ? normalized.toLowerCase() : normalized;
+  }
+
   function pathUnder(root, path) {
-    const r = normalizePath(root).toLowerCase();
-    const p = normalizePath(path).toLowerCase();
+    const r = comparablePath(root);
+    const p = comparablePath(path);
     if (!r || !p) return false;
     return p === r || p.startsWith(r + '/');
   }
@@ -182,6 +194,7 @@
     effectiveTaskLimit,
     effectiveRunLimit,
     normalizePath,
+    comparablePath,
     projectRoots,
     projectKeyForPath,
     aggregateUsage,

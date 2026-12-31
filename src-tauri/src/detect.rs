@@ -75,10 +75,19 @@ fn path_dirs() -> Vec<PathBuf> {
 
 /// Folders where installers put CLIs that a freshly updated PATH may not have
 /// reached the running app yet. Claude Code's native installer uses
-/// ~/.local/bin, npm uses %APPDATA%\npm, and Node itself lives in Program Files.
-fn candidate_dirs() -> Vec<PathBuf> {
+/// ~/.local/bin, npm uses %APPDATA%\npm on Windows and ~/.npm-global on Linux,
+/// and Node itself lives in Program Files. On Linux, version managers (nvm,
+/// volta, fnm, asdf) live below the home folder and are not on a desktop
+/// launcher's PATH at all.
+pub(crate) fn candidate_dirs() -> Vec<PathBuf> {
     let home = crate::profiles::home_dir();
-    let mut dirs = vec![home.join(".local").join("bin")];
+    let mut dirs = vec![
+        home.join(".local").join("bin"),
+        home.join(".npm-global").join("bin"),
+        home.join(".bun").join("bin"),
+        home.join(".cargo").join("bin"),
+        home.join("bin"),
+    ];
     if let Some(appdata) = std::env::var_os("APPDATA") {
         dirs.push(PathBuf::from(appdata).join("npm"));
     }
@@ -88,6 +97,41 @@ fn candidate_dirs() -> Vec<PathBuf> {
     }
     if let Some(pf) = std::env::var_os("ProgramFiles") {
         dirs.push(PathBuf::from(pf).join("nodejs"));
+    }
+    #[cfg(not(windows))]
+    dirs.extend(unix_extra_dirs(&home));
+    dirs
+}
+
+#[cfg(not(windows))]
+fn unix_extra_dirs(home: &Path) -> Vec<PathBuf> {
+    let mut dirs = vec![
+        home.join(".volta").join("bin"),
+        home.join(".asdf").join("shims"),
+        home.join(".fnm").join("aliases").join("default").join("bin"),
+        home.join(".local")
+            .join("share")
+            .join("fnm")
+            .join("aliases")
+            .join("default")
+            .join("bin"),
+        home.join(".local").join("share").join("pnpm"),
+        home.join(".local").join("share").join("npm").join("bin"),
+        home.join(".nix-profile").join("bin"),
+        PathBuf::from("/usr/local/bin"),
+        PathBuf::from("/snap/bin"),
+    ];
+    if let Some(data) = std::env::var_os("XDG_DATA_HOME") {
+        dirs.push(PathBuf::from(data).join("npm").join("bin"));
+    }
+    if let Ok(entries) = std::fs::read_dir(home.join(".nvm").join("versions").join("node")) {
+        let mut bins: Vec<PathBuf> = entries
+            .filter_map(Result::ok)
+            .map(|entry| entry.path().join("bin"))
+            .filter(|dir| dir.is_dir())
+            .collect();
+        bins.sort();
+        dirs.extend(bins);
     }
     dirs
 }

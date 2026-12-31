@@ -178,10 +178,10 @@
     const r = String(root == null ? '' : root).replace(/\\/g, '/').replace(/\/+$/, '');
     const p = String(path == null ? '' : path).replace(/\\/g, '/');
     if (!r) return p;
-    const rl = r.toLowerCase();
-    const pl = p.toLowerCase();
-    if (pl === rl) return '';
-    if (pl.startsWith(rl + '/')) return p.slice(r.length + 1);
+    const rk = pathKey(r);
+    const pk = pathKey(p);
+    if (pk === rk) return '';
+    if (pk.startsWith(rk + '/')) return p.slice(r.length + 1);
     return p;
   }
 

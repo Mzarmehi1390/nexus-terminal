@@ -96,6 +96,9 @@ test('agents get sensible default profiles and exact or estimated status labels'
   assert.equal(claude.scope, 'Unassigned');
   const shell = core.defaultProfile({ name: 'PowerShell 1', profile: 'powershell' });
   assert.equal(shell.role, 'Shell');
+  for (const profile of ['terminal', 'bash', 'zsh']) {
+    assert.equal(core.defaultProfile({ name: profile + ' 1', profile }).role, 'Shell');
+  }
   const worktree = core.defaultProfile({ name: 'fix-auth', profile: { command: 'codex' }, cwd: 'C:/repo-worktrees/fix-auth' });
   assert.equal(worktree.role, 'Worktree agent');
   assert.equal(worktree.scope, 'fix-auth');

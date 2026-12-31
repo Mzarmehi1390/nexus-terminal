@@ -69,7 +69,7 @@
     const key = String(cli).trim().toLowerCase();
     let role = 'Agent';
     if (key === 'claude') role = 'AI coding agent';
-    else if (key === 'powershell' || key === 'cmd' || key === 'wsl') role = 'Shell';
+    else if (['powershell', 'cmd', 'wsl', 'terminal', 'bash', 'zsh', 'sh'].includes(key)) role = 'Shell';
     else if (session && session.cwd) role = 'Worktree agent';
     else if (key) role = 'Custom agent';
     const scope = session && session.cwd ? lastPathPart(session.cwd) : 'Unassigned';

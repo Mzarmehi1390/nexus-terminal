@@ -103,7 +103,7 @@ pub fn resolve(spec: &Spec) -> Result<Resolved, String> {
 #[cfg(windows)]
 fn builtin(name: &str) -> Result<Resolved, String> {
     match name {
-        "powershell" => Ok(Resolved {
+        "powershell" | "terminal" => Ok(Resolved {
             file: "powershell.exe".into(),
             args: vec![
                 "-NoLogo".into(),
@@ -133,31 +133,65 @@ fn builtin(name: &str) -> Result<Resolved, String> {
             args: vec![],
             wrap: Wrap::None,
         }),
+        "bash" | "zsh" | "sh" => Ok(Resolved {
+            file: "wsl.exe".into(),
+            args: vec![],
+            wrap: Wrap::None,
+        }),
         other => Err(format!("Unknown profile: {other}")),
     }
 }
 
 #[cfg(not(windows))]
 fn builtin(name: &str) -> Result<Resolved, String> {
-    let shell = default_shell();
     match name {
-        "powershell" | "cmd" | "wsl" => Ok(Resolved {
-            file: shell,
+        // Profiles saved by the Windows build still open a shell here.
+        "powershell" | "cmd" | "wsl" | "terminal" => Ok(Resolved {
+            file: default_shell(),
             args: vec![],
             wrap: Wrap::None,
         }),
-        "claude" => Ok(Resolved {
-            file: shell,
-            args: vec!["-lc".into(), "claude".into()],
+        "bash" => Ok(Resolved {
+            file: posix_shell("bash", "/bin/bash"),
+            args: vec![],
             wrap: Wrap::None,
+        }),
+        "zsh" => Ok(Resolved {
+            file: posix_shell("zsh", "/bin/zsh"),
+            args: vec![],
+            wrap: Wrap::None,
+        }),
+        "sh" => Ok(Resolved {
+            file: posix_shell("sh", "/bin/sh"),
+            args: vec![],
+            wrap: Wrap::None,
+        }),
+        // The login shell evaluates PATH and aliases the same way as a hand-run
+        // `claude`. It is wrapped as a shell command so `--settings` lands inside
+        // that command line instead of becoming an argument to `sh` itself.
+        "claude" => Ok(Resolved {
+            file: default_shell(),
+            args: vec!["-lc".into(), "claude".into()],
+            wrap: Wrap::Posix,
         }),
         other => Err(format!("Unknown profile: {other}")),
     }
 }
 
 #[cfg(not(windows))]
+fn posix_shell(name: &str, fallback: &str) -> String {
+    if Path::new(fallback).is_file() {
+        return fallback.to_string();
+    }
+    crate::detect::find_program(name).unwrap_or_else(|| fallback.to_string())
+}
+
+#[cfg(not(windows))]
 fn default_shell() -> String {
-    std::env::var("SHELL").unwrap_or_else(|_| "/bin/bash".to_string())
+    std::env::var("SHELL")
+        .ok()
+        .filter(|shell| !shell.trim().is_empty() && Path::new(shell).is_file())
+        .unwrap_or_else(|| posix_shell("bash", "/bin/sh"))
 }
 
 fn resolve_command(command: &str) -> Result<Resolved, String> {
@@ -316,4 +350,84 @@ pub fn split_args(rest: &str) -> Vec<String> {
         out.push(cur);
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn claude_settings_are_quoted_for_the_wrapping_shell() {
+        let mut resolved = builtin("claude").unwrap();
+        append_settings(&mut resolved, "/tmp/hooks/it's.settings.json");
+        #[cfg(windows)]
+        {
+            assert_eq!(resolved.wrap, Wrap::PowerShell);
+            assert!(resolved
+                .args
+                .last()
+                .unwrap()
+                .ends_with(" --settings '/tmp/hooks/it''s.settings.json'"));
+        }
+        #[cfg(not(windows))]
+        {
+            assert_eq!(resolved.wrap, Wrap::Posix);
+            assert_eq!(resolved.args.len(), 2);
+            assert_eq!(
+                resolved.args[1],
+                "claude --settings '/tmp/hooks/it'\\''s.settings.json'"
+            );
+        }
+    }
+
+    #[test]
+    fn every_shell_profile_resolves_on_this_platform() {
+        for name in ["terminal", "claude"] {
+            let resolved = builtin(name).unwrap();
+            assert!(!resolved.file.is_empty());
+        }
+        #[cfg(windows)]
+        for name in ["powershell", "cmd", "wsl", "bash", "zsh"] {
+            assert!(builtin(name).is_ok());
+        }
+        #[cfg(not(windows))]
+        for name in ["bash", "zsh", "sh", "powershell", "cmd", "wsl"] {
+            assert!(builtin(name).is_ok());
+        }
+        assert!(builtin("no-such-profile").is_err());
+    }
+
+    #[test]
+    fn tokens_and_arguments_keep_quoted_paths_together() {
+        assert_eq!(
+            first_token("  \"C:\\Program Files\\claude.exe\" --flag"),
+            ("C:\\Program Files\\claude.exe", "--flag")
+        );
+        assert_eq!(first_token("claude --model sonnet"), ("claude", "--model sonnet"));
+        assert_eq!(
+            split_args("--flag \"a b\" 'c d'"),
+            vec!["--flag".to_string(), "a b".to_string(), "c d".to_string()]
+        );
+    }
+
+    #[test]
+    fn claude_is_recognized_from_paths_and_wrappers() {
+        assert!(Spec::Profile("claude".into()).is_claude());
+        assert!(Spec::Custom(CustomSpec {
+            name: String::new(),
+            command: "/usr/local/bin/claude".into(),
+            cwd: None,
+            strict_cwd: false,
+            read_only: false,
+        })
+        .is_claude());
+        assert!(!Spec::Custom(CustomSpec {
+            name: String::new(),
+            command: "codex".into(),
+            cwd: None,
+            strict_cwd: false,
+            read_only: false,
+        })
+        .is_claude());
+    }
 }

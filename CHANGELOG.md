@@ -1,5 +1,37 @@
 # Changelog
 
+## 2.0.4 — Linux release and fixes
+
+- Added a Linux build alongside Windows. The interface offers the login shell,
+  Bash and Zsh on Linux while PowerShell, Command Prompt and WSL stay on
+  Windows; saved layouts keep opening on either platform. Linux windows keep
+  the desktop title bar and resize frame, and the top bar hides its own window
+  buttons there. The native folder picker works on Linux through the XDG
+  desktop portal, project commands run in `sh` with each run in its own process
+  group, and stopping a command or closing a terminal ends the whole process
+  tree it started.
+- AI CLIs and language servers installed by nvm, Volta, fnm, asdf, Bun, pnpm or
+  the native installer are found even when a desktop launcher starts the app
+  with a minimal PATH. Claude Code hook state files live in the per-user runtime
+  folder when the desktop provides one.
+- Fixed Claude Code status hooks on Linux: the `claude` profile now runs through
+  the login shell as a shell command, so `--settings` reaches Claude Code instead
+  of becoming an argument to the shell.
+- Fixed path handling on Linux: paths are compared case-sensitively in the
+  resource panel, review targets, editor, change tracking and run error parsing,
+  and project keys drop trailing slashes on Linux as they already did on
+  Windows.
+- Added a GitHub release pipeline for both platforms: the `Build` workflow runs
+  the interface and Rust tests and builds Windows and Linux artifacts on every
+  push, and a `v*` tag publishes them as a GitHub release. The release contains
+  the Windows portable executable, the NSIS installer, the `.deb`, the
+  `.AppImage` and the portable Linux archive, with SHA-256 checksum lists. The
+  binaries are not code-signed.
+- Moved platform bundle settings to `tauri.windows.conf.json` (NSIS installer)
+  and `tauri.linux.conf.json` (`deb` and `appimage` bundles with the WebKitGTK
+  runtime dependency), set the application category, and generated the separate
+  PNG icon sizes Linux bundles install.
+
 ## 2.0.3 — live Persian typing
 
 - Persian and Arabic text is now shaped and laid out live as it is typed.

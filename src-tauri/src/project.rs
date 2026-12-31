@@ -1,5 +1,6 @@
 //! Opening a project folder for the task workspace. The native folder picker is
-//! Windows-only (the app's build target); elsewhere the path field still works.
+//! available on every desktop platform: `rfd` uses the Windows common dialog and
+//! the XDG desktop portal on Linux. The path field always works as well.
 
 use serde::Serialize;
 use std::fs;
@@ -67,22 +68,15 @@ pub async fn project_inspect(folder: String) -> Result<ProjectInfo, String> {
 
 #[tauri::command]
 pub async fn project_pick_folder() -> Option<String> {
-    #[cfg(windows)]
-    {
-        tauri::async_runtime::spawn_blocking(|| {
-            rfd::FileDialog::new()
-                .set_title("Choose project folder")
-                .pick_folder()
-                .map(|p| display_path(&clean(p)))
-        })
-        .await
-        .ok()
-        .flatten()
-    }
-    #[cfg(not(windows))]
-    {
-        None
-    }
+    tauri::async_runtime::spawn_blocking(|| {
+        rfd::FileDialog::new()
+            .set_title("Choose project folder")
+            .pick_folder()
+            .map(|p| display_path(&clean(p)))
+    })
+    .await
+    .ok()
+    .flatten()
 }
 
 const SKIP_DIRS: [&str; 15] = [

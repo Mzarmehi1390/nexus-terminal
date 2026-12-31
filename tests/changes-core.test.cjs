@@ -74,6 +74,7 @@ test('watch payloads are normalized with safe bounds and text', () => {
   assert.deepEqual(plain(core.normalizeWatchPayload(null)), []);
   assert.equal(core.samePath('C:\\Repo\\Src\\A.js', 'c:/repo/src/a.js'), true);
   assert.equal(core.relTo('C:/repo', 'C:/repo/src/a.js'), 'src/a.js');
+  assert.equal(core.relTo('/home/user/app', '/home/user/app/src/a.js'), 'src/a.js');
   assert.equal(core.baseName('C:/repo/src/a.js'), 'a.js');
 });
 

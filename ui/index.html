@@ -25,9 +25,9 @@
       </div>
       <div class="side-scroll">
         <div class="group-label">Start</div>
-        <button class="side-btn" data-new="powershell" data-icon-before="terminal">PowerShell</button>
-        <button class="side-btn" data-new="cmd" data-icon-before="terminal">Command Prompt</button>
-        <button class="side-btn" data-new="wsl" data-icon-before="terminal">WSL</button>
+        <button class="side-btn" data-new="powershell" data-start="shell-1" data-icon-before="terminal"><span>PowerShell</span></button>
+        <button class="side-btn" data-new="cmd" data-start="shell-2" data-icon-before="terminal"><span>Command Prompt</span></button>
+        <button class="side-btn" data-new="wsl" data-start="shell-3" data-icon-before="terminal"><span>WSL</span></button>
 
         <div class="group-label">Project</div>
         <button class="side-btn" id="go-project" data-icon-before="layout-board">Project workspace</button>
@@ -89,7 +89,7 @@
             <div class="empty-mark" aria-hidden="true"></div>
             <p class="empty-title">No sessions yet</p>
             <p class="muted">Start an AI agent or a shell from the sidebar.</p>
-            <p class="muted empty-keys"><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>T</kbd> opens PowerShell · <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>A</kbd> opens the Agent Room</p>
+            <p class="muted empty-keys"><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>T</kbd> opens a terminal · <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>A</kbd> opens the Agent Room</p>
           </div>
           <div id="term-host"></div>
 
@@ -689,7 +689,7 @@
       <label>Command
         <input id="cli-command" dir="ltr" required maxlength="300" autocomplete="off" spellcheck="false" placeholder="for example: codex, gemini, aider">
       </label>
-      <p class="muted">The command runs in a Windows console, so it must be on your PATH.</p>
+      <p class="muted">The command runs in a terminal, so it must be on your PATH.</p>
       <menu>
         <button type="button" id="cli-cancel">Cancel</button>
         <button type="submit" class="primary">Add</button>
@@ -715,7 +715,7 @@
       <label>Private key file (optional)
         <input id="ssh-key" dir="ltr" maxlength="300" spellcheck="false" placeholder="C:\Users\me\.ssh\id_ed25519">
       </label>
-      <p class="muted">Uses the OpenSSH client included with Windows. Credentials stay in your ssh-agent or your key file.</p>
+      <p class="muted">Uses your system's OpenSSH client. Credentials stay in your ssh-agent or your key file.</p>
       <menu>
         <button type="button" id="ssh-cancel">Cancel</button>
         <button type="submit" class="primary">Add</button>
@@ -1032,7 +1032,7 @@
           <button type="button" data-theme-choice="dark">Dark</button>
           <button type="button" data-theme-choice="light">Light</button>
         </div>
-        <p class="muted">System follows the Windows dark or light setting.</p>
+        <p class="muted">System follows the desktop's dark or light setting.</p>
       </div>
       <label class="set-check">
         <input type="checkbox" id="set-rtl">

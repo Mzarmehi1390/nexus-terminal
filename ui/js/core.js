@@ -121,13 +121,56 @@
     return tauri.event.listen(event, (e) => cb(e.payload));
   };
 
+  // Platform details the interface adapts to. Windows offers PowerShell, cmd and
+  // WSL; Linux offers the login shell, Bash and Zsh. The backend accepts every
+  // built-in profile name on both platforms, so a saved layout always restores.
+  const ua = typeof navigator !== 'undefined' && navigator && navigator.userAgent
+    ? String(navigator.userAgent)
+    : '';
+  const isWindows = /Windows/i.test(ua);
+  const PLATFORM = isWindows
+    ? {
+      isWindows: true,
+      shells: [
+        { profile: 'powershell', label: 'PowerShell' },
+        { profile: 'cmd', label: 'Command Prompt' },
+        { profile: 'wsl', label: 'WSL' },
+      ],
+      defaultShell: 'powershell',
+      newTerminalLabel: 'New PowerShell',
+      pathPlaceholder: 'C:\\Projects\\my-app',
+      keyPlaceholder: 'C:\\Users\\me\\.ssh\\id_ed25519',
+    }
+    : {
+      isWindows: false,
+      shells: [
+        { profile: 'terminal', label: 'Terminal' },
+        { profile: 'bash', label: 'Bash' },
+        { profile: 'zsh', label: 'Zsh' },
+      ],
+      defaultShell: 'terminal',
+      newTerminalLabel: 'New terminal',
+      pathPlaceholder: '~/projects/my-app',
+      keyPlaceholder: '~/.ssh/id_ed25519',
+    };
+
   window.Nexus = {
     util: { $, $$, h, icon, iconButton, applyIcons, ago },
     icons: { icon, apply: applyIcons },
     bridge: { invoke, listen },
 
     config: {
-      LABEL: { claude: 'Claude Code', powershell: 'PowerShell', cmd: 'Command Prompt', wsl: 'WSL' },
+      LABEL: {
+        claude: 'Claude Code',
+        powershell: 'PowerShell',
+        cmd: 'Command Prompt',
+        wsl: 'WSL',
+        terminal: 'Terminal',
+        bash: 'Bash',
+        zsh: 'Zsh',
+        sh: 'sh',
+      },
+      PLATFORM,
       STATE: { working: 'Working', input: 'Needs input', idle: 'Idle', exited: 'Exited' },
       THEME: {
         background: '#0c0e12',

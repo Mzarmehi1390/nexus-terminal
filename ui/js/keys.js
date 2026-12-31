@@ -51,7 +51,7 @@
     if (k === 'tab') N.sessions.cycle(e.shiftKey ? -1 : 1);
     else if (e.shiftKey && e.key === 'ArrowRight' && N.store.active) N.view.split(N.store.active, 'row');
     else if (e.shiftKey && e.key === 'ArrowDown' && N.store.active) N.view.split(N.store.active, 'col');
-    else if (e.shiftKey && k === 't') N.sessions.create('powershell');
+    else if (e.shiftKey && k === 't') N.sessions.create(N.config.PLATFORM.defaultShell);
     else if (e.shiftKey && k === 'w') {
       if (N.store.active) N.sessions.close(N.store.active);
     } else if (e.shiftKey && k === 'b') N.browser.toggle();

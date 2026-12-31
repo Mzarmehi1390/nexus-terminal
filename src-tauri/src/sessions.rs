@@ -4,8 +4,9 @@
 //! Fixes over the original Electron version:
 //! - output is decoded with a streaming UTF-8 decoder, so a multi-byte Persian
 //!   character split across two reads is never mangled;
-//! - closing a session kills the whole process tree on Windows (taskkill /T),
-//!   not only the shell that was started directly;
+//! - closing a session kills the whole process tree (taskkill /T on Windows, the
+//!   session's process group on Unix), not only the shell that was started
+//!   directly;
 //! - Claude Code hook settings are passed as a proper argument instead of being
 //!   glued into a quoted string.
 
@@ -304,7 +305,9 @@ impl SessionManager {
 
 /// Ends the whole process tree of a session. On Windows the PTY child is usually
 /// PowerShell, which has spawned the actual agent; killing only PowerShell would
-/// leave the agent running in the background.
+/// leave the agent running in the background. On Unix portable-pty starts each
+/// session with `setsid`, so the child is its own process group leader and a
+/// negative pid reaches every process the session started.
 fn kill_tree(pid: Option<u32>) {
     #[cfg(windows)]
     if let Some(pid) = pid {
@@ -315,7 +318,24 @@ fn kill_tree(pid: Option<u32>) {
             .creation_flags(CREATE_NO_WINDOW)
             .output();
     }
-    #[cfg(not(windows))]
+    #[cfg(unix)]
+    if let Some(pid) = pid {
+        let pgid = -(pid as i32);
+        unsafe {
+            libc::kill(pgid, libc::SIGTERM);
+        }
+        // Anything left in the session's process group after a short grace
+        // period is forced down so closing a terminal leaves no orphans.
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(800));
+            unsafe {
+                if libc::kill(pgid, 0) == 0 {
+                    libc::kill(pgid, libc::SIGKILL);
+                }
+            }
+        });
+    }
+    #[cfg(not(any(windows, unix)))]
     let _ = pid;
 }
 

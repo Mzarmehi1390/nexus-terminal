@@ -55,7 +55,7 @@
     const pane = h('div', 'pane');
     const term = new Terminal({
       cursorBlink: true,
-      fontFamily: 'Cascadia Code, Cascadia Mono, Consolas, Tahoma, monospace',
+      fontFamily: '"Cascadia Code", "Cascadia Mono", Consolas, "DejaVu Sans Mono", "Liberation Mono", "Noto Sans Mono", Tahoma, monospace',
       fontSize: 13,
       lineHeight: 1.25,
       letterSpacing: 0,

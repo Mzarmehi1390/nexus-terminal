@@ -7,6 +7,30 @@
 
   N.icons.apply();
 
+  // Platform-dependent markup: the Start buttons offer the shells of this system
+  // and the path hints match its path style. The markup itself is the Windows
+  // wording, so with no change here it reads correctly there as well.
+  (function adaptPlatform() {
+    const platform = N.config.PLATFORM;
+    if (!platform || platform.isWindows) return;
+    // Linux keeps the desktop's own title bar, so its window controls win: hide
+    // the custom ones so the top bar does not show two sets of buttons.
+    document.body.dataset.platform = 'linux';
+    const buttons = $$('[data-start]');
+    platform.shells.forEach((shell, i) => {
+      const button = buttons[i];
+      if (!button) return;
+      button.dataset.new = shell.profile;
+      const label = button.querySelector('span');
+      if (label) label.textContent = shell.label;
+    });
+    for (const input of $$('#project-path-input, #editor-folder-input, #wt-repo')) {
+      input.placeholder = platform.pathPlaceholder;
+    }
+    const keyInput = $('#ssh-key');
+    if (keyInput) keyInput.placeholder = platform.keyPlaceholder;
+  })();
+
   // Output and exits from the main process go to the session they belong to.
   // rtl.js rewrites Persian and Arabic output into shaped, visual order first.
   N.bridge.listen('pty:data', (p) => {

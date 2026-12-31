@@ -50,6 +50,8 @@ test('path helpers normalize separators and relative paths', () => {
   assert.equal(core.joinPath('C:\\Projects\\app', 'src/main.rs'), 'C:\\Projects\\app\\src\\main.rs');
   assert.equal(core.joinPath('/home/user/app/', 'src/main.rs'), '/home/user/app/src/main.rs');
   assert.equal(core.relativeTo('C:\\Projects\\app', 'C:\\Projects\\app\\src\\a.js'), 'src/a.js');
+  assert.equal(core.relativeTo('/home/user/app', '/home/user/app/src/main.rs'), 'src/main.rs');
+  assert.equal(core.relativeTo('/home/user/app', '/home/user/App/src/main.rs'), '/home/user/App/src/main.rs');
   assert.equal(core.pathKey('C:\\Projects\\App\\Src\\A.js'), core.pathKey('c:/projects/app/src/a.js'));
   assert.equal(core.pathKey('/home/User/A.js') === core.pathKey('/home/user/a.js'), false);
 });

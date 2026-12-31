@@ -4,7 +4,7 @@
   const N = window.Nexus;
   const { store } = N;
   const KEY = 'nexus.layout';
-  const BUILT_IN = new Set(['claude', 'powershell', 'cmd', 'wsl']);
+  const BUILT_IN = new Set(['claude', 'powershell', 'cmd', 'wsl', 'terminal', 'bash', 'zsh', 'sh']);
 
   // The layout is stored by session position, not by id: ids change on every start.
   // i:-2 marks a split placeholder waiting to be filled; i:-1 is any other empty leaf.

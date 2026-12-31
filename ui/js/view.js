@@ -58,9 +58,9 @@
     const head = h('div', 'leaf-head');
     if (!s) {
       const label = h('span', 'leaf-name muted', 'Empty pane');
-      const newBtn = h('button', 'leaf-name', 'New PowerShell');
+      const newBtn = h('button', 'leaf-name', N.config.PLATFORM.newTerminalLabel);
       newBtn.type = 'button';
-      newBtn.addEventListener('click', () => N.sessions.create('powershell'));
+      newBtn.addEventListener('click', () => N.sessions.create(N.config.PLATFORM.defaultShell));
       const remove = iconButton('x', 'Remove this empty pane', () => removeEmpty(node));
       head.append(label, newBtn, remove);
       return head;

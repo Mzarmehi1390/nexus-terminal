@@ -1,0 +1,27 @@
+{
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Nexus Terminal",
+        "width": 1320,
+        "height": 840,
+        "minWidth": 820,
+        "minHeight": 520,
+        "center": true,
+        "decorations": true,
+        "resizable": true
+      }
+    ]
+  },
+  "bundle": {
+    "targets": ["deb", "appimage"],
+    "linux": {
+      "deb": {
+        "depends": ["libwebkit2gtk-4.1-0", "libgtk-3-0"],
+        "section": "devel",
+        "priority": "optional"
+      }
+    }
+  }
+}

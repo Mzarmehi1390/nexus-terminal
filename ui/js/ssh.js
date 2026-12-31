@@ -32,7 +32,7 @@
   const safeHost = /^[A-Za-z0-9._:\-\[\]]+$/;
   const safeUser = /^[A-Za-z0-9._\-]+$/;
 
-  // The command ssh.exe runs, exactly like any other CLI: options first, then
+  // The command ssh runs, exactly like any other CLI: options first, then
   // user@host. Every field is validated so a saved connection can never smuggle
   // extra shell text into the command line.
   function command(c) {

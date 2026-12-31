@@ -75,8 +75,10 @@
   }
 
   function pathKey(path) {
-    const raw = String(path == null ? '' : path).replace(/\\/g, '/').replace(/\/+$/, '');
-    return raw.toLowerCase();
+    const original = String(path == null ? '' : path);
+    const raw = original.replace(/\\/g, '/').replace(/\/+$/, '');
+    const windows = /^[A-Za-z]:\//.test(raw) || raw.startsWith('//') || original.includes('\\');
+    return windows ? raw.toLowerCase() : raw;
   }
 
   function projectRoot() {

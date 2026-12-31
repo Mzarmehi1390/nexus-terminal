@@ -1,0 +1,176 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run interface tests
+        run: node --test tests/board.test.cjs tests/plan.test.cjs tests/editor-core.test.cjs tests/editor.test.cjs tests/collab-core.test.cjs tests/collab.test.cjs tests/changes-core.test.cjs tests/changes.test.cjs tests/run-core.test.cjs tests/runs.test.cjs tests/review-core.test.cjs tests/resource-core.test.cjs tests/rtl-core.test.cjs tests/platform.test.cjs
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      # Builds the app (the frontend in ui/ is embedded into the binary) and the
+      # app icon set, which build.rs generates from assets/icon.png.
+      - name: Build Nexus Terminal
+        run: cargo build --release --manifest-path src-tauri/Cargo.toml
+
+      - name: Run Rust tests
+        run: cargo test --release --manifest-path src-tauri/Cargo.toml
+
+      - name: Check the executable exists
+        shell: pwsh
+        run: |
+          $exe = 'src-tauri/target/release/nexus-terminal.exe'
+          if (-not (Test-Path $exe)) { throw "Missing $exe" }
+
+      - name: Install Tauri CLI
+        run: cargo install tauri-cli --version "^2" --locked
+
+      # The NSIS installer embeds the app executable and its UI. The artifacts
+      # are not code-signed.
+      - name: Build installer
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: cargo tauri build --bundles nsis
+
+      - name: Collect artifacts
+        shell: pwsh
+        run: |
+          $version = (Get-Content -Raw 'src-tauri/tauri.conf.json' | ConvertFrom-Json).version
+          New-Item -ItemType Directory -Path dist -Force | Out-Null
+          Copy-Item 'src-tauri/target/release/nexus-terminal.exe' "dist/Nexus-Terminal-$version-windows-x64-portable.exe"
+          $installer = Get-ChildItem 'src-tauri/target/release/bundle/nsis/*.exe' | Select-Object -First 1
+          if (-not $installer) { throw 'The NSIS installer was not built' }
+          Copy-Item $installer.FullName "dist/Nexus-Terminal-$version-windows-x64-setup.exe"
+          $lines = Get-ChildItem 'dist/*.exe' | ForEach-Object {
+            $hash = (Get-FileHash -Algorithm SHA256 -Path $_.FullName).Hash.ToLower()
+            "$hash  $($_.Name)"
+          }
+          [IO.File]::WriteAllLines((Join-Path $PWD 'dist/SHA256SUMS-windows-x64.txt'), $lines)
+          Get-ChildItem dist | Format-Table Name, Length
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nexus-terminal-windows
+          path: dist/*
+
+  linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libgtk-3-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            libxdo-dev \
+            libssl-dev \
+            patchelf \
+            libfuse2 \
+            file \
+            build-essential \
+            curl \
+            wget
+
+      - name: Run interface tests
+        run: node --test tests/board.test.cjs tests/plan.test.cjs tests/editor-core.test.cjs tests/editor.test.cjs tests/collab-core.test.cjs tests/collab.test.cjs tests/changes-core.test.cjs tests/changes.test.cjs tests/run-core.test.cjs tests/runs.test.cjs tests/review-core.test.cjs tests/resource-core.test.cjs tests/rtl-core.test.cjs tests/platform.test.cjs
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Run Rust tests
+        run: cargo test --release --manifest-path src-tauri/Cargo.toml
+
+      - name: Build Nexus Terminal
+        run: cargo build --release --manifest-path src-tauri/Cargo.toml
+
+      - name: Check the executable exists
+        run: test -x src-tauri/target/release/nexus-terminal
+
+      - name: Install Tauri CLI
+        run: cargo install tauri-cli --version "^2" --locked
+
+      # Builds the .deb and .AppImage bundles (the UI is embedded in the binary).
+      - name: Build bundles
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: cargo tauri build --bundles deb,appimage
+
+      - name: Collect artifacts
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          mkdir -p dist
+          cp src-tauri/target/release/nexus-terminal dist/nexus-terminal
+          tar -czf "dist/Nexus-Terminal-${VERSION}-linux-x86_64.tar.gz" -C dist nexus-terminal
+          rm dist/nexus-terminal
+          DEB=$(find src-tauri/target/release/bundle/deb -maxdepth 1 -name '*.deb' | head -n 1)
+          APPIMAGE=$(find src-tauri/target/release/bundle/appimage -maxdepth 1 -name '*.AppImage' | head -n 1)
+          test -n "$DEB"
+          test -n "$APPIMAGE"
+          cp "$DEB" "dist/nexus-terminal_${VERSION}_amd64.deb"
+          cp "$APPIMAGE" "dist/Nexus-Terminal-${VERSION}-linux-x86_64.AppImage"
+          chmod +x "dist/Nexus-Terminal-${VERSION}-linux-x86_64.AppImage"
+          (cd dist && sha256sum *.deb *.AppImage *.tar.gz > SHA256SUMS)
+          ls -lh dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nexus-terminal-linux
+          path: dist/*
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          ls -lh dist
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* --title "Nexus Terminal $TAG" --generate-notes
+          fi

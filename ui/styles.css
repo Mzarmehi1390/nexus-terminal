@@ -506,6 +506,11 @@ main {
   margin-left: 2px;
 }
 
+/* Linux windows keep the desktop title bar, which already has the controls. */
+body[data-platform="linux"] .win-controls {
+  display: none;
+}
+
 .win-btn {
   display: inline-grid;
   place-items: center;

@@ -51,8 +51,10 @@
   }
 
   function normalizeKey(path) {
-    const dir = String(path || '').trim().replace(/\\/g, '/');
-    return dir.startsWith('/') && !dir.startsWith('//') ? dir : dir.replace(/\/+$/, '').toLowerCase();
+    const original = String(path || '').trim();
+    const dir = original.replace(/\\/g, '/').replace(/\/+$/, '');
+    const windows = /^[A-Za-z]:\//.test(dir) || dir.startsWith('//') || original.includes('\\');
+    return windows ? dir.toLowerCase() : dir;
   }
 
   function newTaskId() {

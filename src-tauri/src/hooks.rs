@@ -53,6 +53,14 @@ if (file && state) {\n\
 }\n";
 
 pub fn dir() -> PathBuf {
+    // On Linux a per-user runtime folder keeps the hook files out of the shared
+    // temporary folder when the desktop provides one.
+    #[cfg(unix)]
+    if let Some(runtime) = std::env::var_os("XDG_RUNTIME_DIR") {
+        if !runtime.is_empty() {
+            return PathBuf::from(runtime).join("nexus-terminal-hooks");
+        }
+    }
     std::env::temp_dir().join("nexus-terminal-hooks")
 }
 
@@ -181,7 +189,16 @@ fn read_state(path: &Path) -> Option<String> {
 }
 
 fn quote_cmd(value: &str) -> String {
-    format!("\"{}\"", value.replace('"', ""))
+    #[cfg(windows)]
+    {
+        format!("\"{}\"", value.replace('"', ""))
+    }
+    #[cfg(not(windows))]
+    {
+        // Single quotes keep `$` and backticks in a path literal in the shell
+        // Claude Code runs the hook command with.
+        format!("'{}'", value.replace('\'', "'\\''"))
+    }
 }
 
 /// Polls the hook state files and emits `hook:state` when a session's state changes.

@@ -1,11 +1,12 @@
 # Nexus Terminal
 
-A Windows terminal for AI coding agents, rewritten in Rust. It is a Tauri 2
-application: the system side (terminals, agents, git, files, browser, status) is
-Rust, and the interface is a static web UI bundled into the executable — no
-Electron, no Node runtime, no `node_modules`.
+A desktop terminal for AI coding agents, rewritten in Rust and available for
+Windows and Linux. It is a Tauri 2 application: the system side (terminals,
+agents, git, files, browser, status) is Rust, and the interface is a static web
+UI bundled into the executable — no Electron, no Node runtime, no
+`node_modules`.
 
-Version 2.0.3 — see [CHANGELOG.md](CHANGELOG.md) for what changed in the release.
+Version 2.0.4 — see [CHANGELOG.md](CHANGELOG.md) for what changed in the release.
 
 ## Layout
 
@@ -14,11 +15,15 @@ Rust backend (`src-tauri/src/`):
 - `main.rs`: app start, window controls, theme events, the command list
 - `conpty.rs`: unpacks the bundled Windows Terminal ConPTY host (`conpty.dll`
   and `OpenConsole.exe`, MIT) into the app's local data folder and loads it, so
-  mouse-tracking modes reach TUI applications even on Windows 10
-- `sessions.rs`: terminal processes (portable-pty / ConPTY), streaming UTF-8
-  output, killing the whole process tree on close
+  mouse-tracking modes reach TUI applications even on Windows 10 (a no-op on
+  Linux, where portable-pty uses the native PTY)
+- `sessions.rs`: terminal processes (portable-pty / ConPTY / the native PTY),
+  streaming UTF-8 output, killing the whole process tree on close (taskkill /T
+  on Windows, the session's process group on Linux)
 - `profiles.rs`: the program each session starts, UTF-8 consoles, argument and
-  command parsing, adding `--settings` for Claude Code hooks
+  command parsing, adding `--settings` for Claude Code hooks, and the shell
+  profiles of each platform (PowerShell, Command Prompt and WSL on Windows; the
+  login shell, Bash and Zsh on Linux)
 - `detect.rs`: finds the AI CLIs installed on PATH and in installer folders, in
   parallel
 - `hooks.rs`: Claude Code status hooks — one generated settings file and state
@@ -75,25 +80,29 @@ Interface (`ui/`):
   and each agent's capacity (default 2/2, range 1–8); queued work starts as
   slots free up. The planner is instructed to read only; its temporary file is
   removed afterward.
-- **Project workspace**: Select Project → Open folder (native Windows picker via
-  `rfd`, or type a path). Enter a goal, then create tasks manually or click an
-  installed agent to preselect it. Run sends the goal, task, priority and
-  acceptance criteria to its interactive CLI. If startup asks for setup or
-  readiness is unclear, finish setup in the terminal and click Send task now.
-  Click a card for its full terminal, answer on the card, or stop and run again.
-  Drag either divider or use its arrow keys. Git tasks use a separate worktree
-  based on HEAD (not uncommitted files), preserving the selected subdirectory
+- **Project workspace**: Select Project → Open folder (native picker via
+  `rfd` on Windows and Linux through the XDG desktop portal, or type a path).
+  Enter a goal, then create tasks manually or click an installed agent to
+  preselect it. Run sends the goal, task, priority and acceptance criteria to
+  its interactive CLI. If startup asks for setup or readiness is unclear,
+  finish setup in the terminal and click Send task now. Click a card for its
+  full terminal, answer on the card, or stop and run again. Drag either divider
+  or use its arrow keys. Git tasks use a separate worktree based on HEAD (not uncommitted files), preserving the selected subdirectory
   and reusing the same branch on retry. A non-Git folder has one active board
   writer; other requested tasks wait. This does not lock out external programs.
   Neither silence nor process exit closes a task: choose Review and approve it
   explicitly. Approval ends a live task without merging or deleting its files.
   Boards and recent output previews are saved locally by folder. On reopening,
   queued and live tasks are marked Interrupted and never restarted automatically.
-- **Sessions**: PowerShell, Command Prompt and WSL, plus every AI CLI found on
-  PATH (Claude Code, Codex, Gemini CLI, Qwen Code, OpenCode, Crush, Aider, Goose,
-  Amp, Copilot CLI, Cursor Agent) listed automatically under "AI agents". Add
-  anything else with "+ Add CLI". AI agents start through PowerShell so `.cmd`
-  and `.ps1` shims and aliases resolve the same way they do when typed by hand.
+- **Sessions**: on Windows PowerShell, Command Prompt and WSL; on Linux the
+  login shell, Bash and Zsh. Every AI CLI found on PATH (Claude Code, Codex,
+  Gemini CLI, Qwen Code, OpenCode, Crush, Aider, Goose, Amp, Copilot CLI,
+  Cursor Agent) is listed automatically under "AI agents", including installs
+  under nvm, Volta, fnm, asdf, Bun, pnpm and the native `~/.local/bin` folder
+  that a desktop launcher's PATH often misses. Add anything else with "+ Add
+  CLI". AI agents start through the platform shell (PowerShell on Windows, the
+  login shell on Linux) so shims, aliases and profile PATH entries resolve the
+  same way they do when typed by hand.
 - **Input bar**: the field above the terminal accepts Persian and English as
   normal text and sends it into the active session as a UTF-8 paste, then Enter.
   Enter sends, Shift+Enter adds a line, Up/Down recalls history. The keyboard
@@ -198,7 +207,7 @@ Interface (`ui/`):
   If a server is not installed, a banner, the status-bar LSP button and the
   Problems panel show setup steps with the exact commands, and the editor keeps
   working normally.
-- **SSH**: saved connections started through the Windows OpenSSH client.
+- **SSH**: saved connections started through the system OpenSSH client.
   Credentials stay in ssh-agent or the key file.
 - **Persian and right-to-left text**: output is shaped and ordered before it
   reaches the terminal, and the current row is laid out again as characters
@@ -265,31 +274,66 @@ Visual:
 
 ## Build
 
-Requirements: Rust (stable), Windows 10/11 with the WebView2 runtime (included
-in Windows 11), and Git on PATH for worktree agents.
+Requirements: Rust (stable), Git on PATH for worktree agents, and the platform
+runtime:
+
+- **Windows 10/11**: the WebView2 runtime (included in Windows 11) and the
+  Microsoft C++ Build Tools.
+- **Linux**: GTK 3 and WebKitGTK 4.1 development packages. On Debian/Ubuntu:
+
+  ```sh
+  sudo apt install libwebkit2gtk-4.1-dev libgtk-3-dev \
+    libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev \
+    patchelf build-essential curl wget file
+  ```
+
+The portable executable needs no bookkeeping:
 
 ```sh
 cargo build --release --manifest-path src-tauri/Cargo.toml
 ```
 
-The executable is `src-tauri/target/release/nexus-terminal.exe` (portable; it
-embeds the UI and its icon). `build.rs` generates the PNG and ICO icon set from
+It is `src-tauri/target/release/nexus-terminal.exe` on Windows and
+`src-tauri/target/release/nexus-terminal` on Linux; the UI and the window icon
+are embedded. `build.rs` generates the PNG and ICO icon set from
 `assets/icon.png`, so no binary icon files live in the repository.
 
-For the NSIS installer:
+Installers come from the Tauri CLI. The platform bundle settings live in
+`src-tauri/tauri.windows.conf.json` (NSIS installer and WebView2 install mode)
+and `src-tauri/tauri.linux.conf.json` (`deb` and `appimage` bundles), which Tauri
+merges automatically:
 
 ```sh
 cargo install tauri-cli --version "^2" --locked
-cd src-tauri
+# Windows
 cargo tauri build --bundles nsis
+# Linux
+cargo tauri build --bundles deb,appimage
 ```
 
-The GitHub workflow `Build Windows` runs on every push to `main` and uploads
-both the portable executable and the installer as artifacts of the run.
+The `.deb`, `.AppImage` and NSIS installer are written below
+`src-tauri/target/release/bundle/`.
+
+### CI and releases
+
+The GitHub workflow `Build` runs the interface and Rust tests and builds both
+platforms on every push to `main`. A `v*` tag publishes the artifacts as a
+GitHub release. The binaries are not code-signed, so Windows may show a
+SmartScreen warning on first run. The release contains:
+
+- `Nexus-Terminal-<version>-windows-x64-portable.exe` and
+  `Nexus-Terminal-<version>-windows-x64-setup.exe` (NSIS installer), with
+  `SHA256SUMS-windows-x64.txt`
+- `nexus-terminal_<version>_amd64.deb`,
+  `Nexus-Terminal-<version>-linux-x86_64.AppImage` and the portable
+  `Nexus-Terminal-<version>-linux-x86_64.tar.gz`, with `SHA256SUMS`
+
+The checksum lists can be verified with `sha256sum -c SHA256SUMS` on Linux and
+`Get-FileHash` or `certutil -hashfile` on Windows.
 
 ## Shortcuts
 
-- Ctrl+Shift+T: new PowerShell
+- Ctrl+Shift+T: new terminal
 - Ctrl+Shift+W: close the current session
 - Ctrl+Tab / Ctrl+Shift+Tab: next / previous session
 - Ctrl+Shift+A: show or hide the Agent Room
@@ -311,17 +355,23 @@ both the portable executable and the installer as artifacts of the run.
 
 ## Notes
 
-- Sessions run as your Windows user with full access to your files, the same as
-  a terminal you open yourself.
+- Sessions run as your user with full access to your files, the same as a
+  terminal you open yourself.
 - Session restore starts fresh shells, not the old running processes.
+- On Linux the clipboard uses the X11 display, which Wayland desktops provide
+  through XWayland.
 - Copying text out of a terminal converts shaped Persian back to base letters
   and reverses lines that were laid out right to left; in a mixed line that
   starts left to right, only the Persian runs are reversed back. Persian typed
   in a normal shell or a full-screen TUI is joined and ordered live as you type.
 - Some sites refuse to load in the built-in browser; use a normal browser for
   those.
-- Uninstalling the app deletes its cache and local data from
+- Uninstalling the Windows app deletes its cache and local data from
   `%LOCALAPPDATA%\app.nexus.terminal` and `%APPDATA%\app.nexus.terminal`, along
   with the temporary Claude hook files. To clear the cache while the app stays
   installed, close it and delete `%LOCALAPPDATA%\app.nexus.terminal`; saved
   layouts, settings and project boards are removed with it.
+- On Linux the app keeps its data in `~/.local/share/app.nexus.terminal` and
+  `~/.cache/app.nexus.terminal`; `sudo apt remove nexus-terminal` removes the
+  installed files, and deleting those folders clears saved layouts, settings and
+  project boards.
