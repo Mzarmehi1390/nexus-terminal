@@ -27,9 +27,12 @@ fn main() {
 fn generate_icons(source: &Path, out_dir: &Path) -> Result<(), String> {
     fs::create_dir_all(out_dir).map_err(|e| e.to_string())?;
     let img = image::open(source).map_err(|e| e.to_string())?;
+    // Tauri embeds the PNG window icon as RGBA, so every generated PNG is
+    // converted to 8-bit RGBA before resizing (the source may be RGB or indexed).
+    let rgba = image::DynamicImage::ImageRgba8(img.to_rgba8());
 
     // The window icon: 256x256 PNG.
-    let main = img.resize_exact(256, 256, image::imageops::FilterType::Lanczos3);
+    let main = rgba.resize_exact(256, 256, image::imageops::FilterType::Lanczos3);
     main.save(out_dir.join("icon.png")).map_err(|e| e.to_string())?;
 
     // The individual PNG sizes Linux bundles install as hicolor icons
@@ -39,7 +42,7 @@ fn generate_icons(source: &Path, out_dir: &Path) -> Result<(), String> {
         ("128x128.png", 128u32),
         ("128x128@2x.png", 256u32),
     ] {
-        let resized = img.resize_exact(size, size, image::imageops::FilterType::Lanczos3);
+        let resized = rgba.resize_exact(size, size, image::imageops::FilterType::Lanczos3);
         resized
             .save(out_dir.join(name))
             .map_err(|e| e.to_string())?;
@@ -48,7 +51,7 @@ fn generate_icons(source: &Path, out_dir: &Path) -> Result<(), String> {
     // A multi-size ICO whose entries are PNG-compressed (valid since Windows Vista).
     let mut pngs: Vec<Vec<u8>> = Vec::new();
     for size in SIZES {
-        let resized = img.resize_exact(size, size, image::imageops::FilterType::Lanczos3);
+        let resized = rgba.resize_exact(size, size, image::imageops::FilterType::Lanczos3);
         let mut buf = Vec::new();
         resized
             .write_to(&mut Cursor::new(&mut buf), image::ImageFormat::Png)
